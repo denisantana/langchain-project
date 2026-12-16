@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Search — Job Hunt</title>
+<script>document.documentElement.classList.toggle("dark",(localStorage.getItem("ajs-theme")||"dark")!=="light")</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/app.css">
+</head>
+<body class="bg-background font-sans text-foreground antialiased min-h-screen">
+
+<header class="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
+  <div class="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
+    <a href="." class="flex items-center gap-2.5 font-semibold">
+      <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary" id="brandIcon"></span>
+      <span class="hidden sm:inline">Job <span class="font-normal text-muted-foreground">Hunt</span></span>
+    </a>
+    <nav class="flex items-center gap-1 text-sm" id="topNav">
+      <a href="." class="rounded-md bg-accent px-3 py-1.5 font-medium text-accent-foreground">Search</a>
+      <a id="dashboardLink" href="#" class="rounded-md px-3 py-1.5 font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition">Tracker</a>
+      <a id="guideLink" href="user-guide" class="rounded-md px-3 py-1.5 font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition">Guide</a>
+    </nav>
+    <div class="flex items-center gap-1">
+      <button id="themeToggle" class="btn-ghost" title="Toggle theme"></button>
+      <span id="userIdentity" class="hidden md:block max-w-[160px] truncate px-2 text-xs text-muted-foreground"></span>
+      <a id="adminLink" href="#" class="hidden items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition"></a>
+      <button id="logoutButton" class="btn-ghost" title="Log out"></button>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto max-w-5xl px-4 pb-16">
+  <div class="py-10 sm:py-14 text-center">
+    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Find your next role</h1>
+    <p class="mt-2 text-sm sm:text-base text-muted-foreground">Describe what you want — the agent searches the web and structures the results.</p>
+  </div>
+
+  <form id="searchForm" class="card p-4 sm:p-5 shadow-sm">
+    <div class="flex flex-col gap-3 sm:flex-row">
+      <div class="relative flex-1">
+        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" id="searchIcon"></span>
+        <input type="text" id="query" name="query" required
+               class="input pl-9 py-2.5 text-base"
+               placeholder="e.g. AI engineer jobs that mention LangChain in Jakarta">
+      </div>
+      <button type="submit" id="submitBtn" class="btn sm:w-auto w-full py-2.5 px-5">Search</button>
+    </div>
+    <div class="mt-3 flex flex-wrap items-end gap-3">
+      <div class="min-w-[160px]">
+        <label class="label" for="site">Job site</label>
+        <select id="site" name="site" class="input">
+          <option value="linkedin.com" selected>LinkedIn</option>
+          <option value="jobstreet.co.id">Jobstreet</option>
+          <option value="glints.com">Glints</option>
+          <option value="kalibrr.com">Kalibrr</option>
+          <option value="indeed.com">Indeed</option>
+          <option value="">Any site</option>
+        </select>
+      </div>
+      <div class="w-[110px]">
+        <label class="label" for="count">Postings (max 10)</label>
+        <input type="number" id="count" name="count" min="1" max="10" value="5" class="input">
+      </div>
+      <p class="pb-1.5 text-xs text-muted-foreground ml-auto hidden sm:block">Results can be saved straight to your pipeline.</p>
+    </div>
+  </form>
+
+  <div id="status" class="mt-6 flex items-center gap-2 text-sm text-muted-foreground"></div>
+  <div id="results" class="mt-4"></div>
+</main>
+
+<script src="static/app.js"></script>
+<script src="static/index.js"></script>
+</body>
+</html>

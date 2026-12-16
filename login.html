@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in — Job Hunt</title>
+<script>document.documentElement.classList.toggle("dark",(localStorage.getItem("ajs-theme")||"dark")!=="light")</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/app.css">
+</head>
+<body class="bg-background font-sans text-foreground antialiased min-h-screen">
+<div class="grid min-h-screen lg:grid-cols-2">
+
+  <div class="relative hidden lg:flex flex-col justify-between overflow-hidden border-r bg-sidebar p-10">
+    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.12),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(99,102,241,0.10),transparent_55%)]"></div>
+    <div class="relative flex items-center gap-2.5 font-semibold" id="brandMark"></div>
+    <div class="relative max-w-md">
+      <h1 class="text-3xl font-extrabold tracking-tight leading-tight">Your job hunt,<br>finally organized.</h1>
+      <p class="mt-3 text-sm leading-relaxed text-muted-foreground">Search postings with an AI agent, track every application on a kanban pipeline, and get follow-up reminders — web and Telegram.</p>
+      <ul class="mt-8 space-y-3 text-sm text-muted-foreground" id="featureList"></ul>
+    </div>
+    <p class="relative text-xs text-muted-foreground/60">Private access</p>
+  </div>
+
+  <div class="flex items-center justify-center px-4 py-10">
+    <main class="w-full max-w-sm">
+      <div class="mb-6 flex items-center gap-2.5 lg:hidden" id="brandMarkMobile"></div>
+
+      <h2 class="text-xl font-bold tracking-tight">Welcome back</h2>
+      <p class="mt-1 text-sm text-muted-foreground">Sign in or register with an allowed email address.</p>
+
+      <div class="mt-6 grid grid-cols-2 gap-1 rounded-lg border bg-muted/50 p-1" role="tablist">
+        <button type="button" id="loginTab" class="rounded-md px-3 py-1.5 text-sm font-medium text-foreground bg-card shadow-sm transition">Log in</button>
+        <button type="button" id="registerTab" class="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition">Register</button>
+      </div>
+
+      <form id="loginForm" class="mt-5 space-y-4">
+        <div>
+          <label class="label" for="loginEmail">Email</label>
+          <input class="input" id="loginEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+        <div>
+          <label class="label" for="loginPassword">Password</label>
+          <input class="input" id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="••••••••••••" required>
+        </div>
+        <button type="submit" class="btn w-full">Log in</button>
+      </form>
+
+      <form id="registerForm" class="mt-5 hidden space-y-4">
+        <div>
+          <label class="label" for="displayName">Name</label>
+          <input class="input" id="displayName" name="display_name" type="text" autocomplete="name" placeholder="Your name">
+        </div>
+        <div>
+          <label class="label" for="registerEmail">Email</label>
+          <input class="input" id="registerEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+        <div>
+          <label class="label" for="registerPassword">Password</label>
+          <input class="input" id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required>
+        </div>
+        <p class="text-xs text-muted-foreground" id="registerHint">Minimum 12 characters.</p>
+        <button type="submit" class="btn w-full">Register and send code</button>
+      </form>
+
+      <form id="verifyForm" class="mt-5 hidden space-y-4">
+        <div>
+          <h3 class="text-base font-semibold">Check your email</h3>
+          <p class="mt-1 text-sm text-muted-foreground">We sent a six-digit code to <span class="font-medium text-foreground" id="verifyEmailLabel"></span>.</p>
+        </div>
+        <input id="verifyEmail" name="email" type="hidden">
+        <div>
+          <label class="label" for="verificationCode">Verification code</label>
+          <input class="input text-center font-mono text-lg tracking-[0.4em]" id="verificationCode" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+        </div>
+        <button type="submit" class="btn w-full">Verify and continue</button>
+        <button type="button" class="btn-secondary w-full" id="resendCode">Resend code</button>
+      </form>
+
+      <div id="googleSection" class="hidden">
+        <div class="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+          <span class="h-px flex-1 bg-border"></span>or<span class="h-px flex-1 bg-border"></span>
+        </div>
+        <a class="btn-secondary w-full" id="googleLogin" href="#">Continue with Google</a>
+      </div>
+
+      <p id="errorMessage" class="mt-4 hidden rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"></p>
+      <p id="successMessage" class="mt-4 hidden rounded-lg border border-success/40 bg-success/10 px-3 py-2.5 text-sm text-success"></p>
+
+      <details id="howToJoin" class="mt-5 rounded-lg border bg-muted/30 px-4 py-3 text-sm">
+        <summary class="flex cursor-pointer items-center justify-between font-medium">
+          <span>How to join · Cara bergabung</span>
+          <span id="langToggle"></span>
+        </summary>
+        <div class="mt-3">
+          <ol class="list-decimal space-y-2 pl-5 text-muted-foreground" data-lang="en">
+            <li><span class="font-medium text-foreground">Register.</span> Switch to the Register tab and fill in your name, email, and password (min 12 characters).</li>
+            <li><span class="font-medium text-foreground">Verify your email.</span> A six-digit code is emailed to you (valid 10 minutes). Enter it to activate your account and sign in.</li>
+          </ol>
+          <ol class="hidden list-decimal space-y-2 pl-5 text-muted-foreground" data-lang="id">
+            <li><span class="font-medium text-foreground">Daftar.</span> Pilih tab Register lalu isi nama, email, dan password (minimal 12 karakter).</li>
+            <li><span class="font-medium text-foreground">Verifikasi email.</span> Kode enam digit dikirim ke emailmu (berlaku 10 menit). Masukkan kode untuk mengaktifkan akun dan masuk.</li>
+          </ol>
+        </div>
+      </details>
+
+      <p class="mt-6 text-center text-xs text-muted-foreground">
+        New here? <a class="font-medium text-primary hover:underline" href="user-guide">Read the user guide</a> — it explains invites and how matching works.
+      </p>
+    </main>
+  </div>
+</div>
+<script src="static/app.js"></script>
+<script src="static/login.js?v=2"></script>
+</body>
+</html>

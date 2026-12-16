@@ -1,0 +1,13 @@
+{
+  "name": "ai-job-search-styles",
+  "private": true,
+  "description": "Build-time-only Tailwind CSS toolchain for the static UI. Not used at runtime.",
+  "scripts": {
+    "build:css": "tailwindcss -i styles/input.css -o static/app.css --minify",
+    "watch:css": "tailwindcss -i styles/input.css -o static/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

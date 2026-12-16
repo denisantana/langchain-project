@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>User Guide — Job Hunt</title>
+<script>document.documentElement.classList.toggle("dark",(localStorage.getItem("ajs-theme")||"dark")!=="light")</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/app.css">
+</head>
+<body class="bg-background font-sans text-foreground antialiased min-h-screen">
+
+<header class="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
+  <div class="mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4">
+    <a href="." class="flex items-center gap-2.5 font-semibold" id="brandMark"></a>
+    <nav class="flex items-center gap-1 text-sm" id="topNav"></nav>
+    <div class="flex items-center gap-2">
+      <span id="langToggle"></span>
+      <button id="themeToggle" class="btn-ghost" title="Toggle theme"></button>
+      <span id="userIdentity" class="hidden md:block max-w-[160px] truncate px-2 text-xs text-muted-foreground"></span>
+      <a id="adminLink" href="#" class="hidden items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition"></a>
+      <button id="logoutButton" class="btn-ghost" title="Log out"></button>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto max-w-3xl px-4 pb-16">
+  <div class="py-8">
+    <h1 class="text-2xl font-extrabold tracking-tight" data-lang="en">User guide</h1>
+    <h1 class="hidden text-2xl font-extrabold tracking-tight" data-lang="id">Panduan pengguna</h1>
+    <p class="mt-1 text-sm text-muted-foreground" data-lang="en">Everything you need to search, score, and track job applications.</p>
+    <p class="mt-1 hidden text-sm text-muted-foreground" data-lang="id">Semua yang kamu butuhkan untuk mencari, menilai, dan melacak lamaran kerja.</p>
+  </div>
+
+  <div class="space-y-4">
+
+    <section class="card p-5" id="getting-started">
+      <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="sparkles"></span><span data-lang="en">Getting started</span><span class="hidden" data-lang="id">Memulai</span></h2>
+      <div data-lang="en">
+        <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+          <li><span class="text-foreground font-medium">Register.</span> Open the app, switch to the <span class="text-foreground">Register</span> tab, and fill in your name, email, and password (min 12 characters).</li>
+          <li><span class="text-foreground font-medium">Verify your email.</span> A six-digit code is emailed to you (valid 10 minutes). Enter it to activate your account and sign in.</li>
+        </ol>
+      </div>
+      <div class="hidden" data-lang="id">
+        <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+          <li><span class="text-foreground font-medium">Daftar.</span> Buka aplikasi, pilih tab <span class="text-foreground">Register</span>, lalu isi nama, email, dan password (minimal 12 karakter).</li>
+          <li><span class="text-foreground font-medium">Verifikasi email.</span> Kode enam digit dikirim ke emailmu (berlaku 10 menit). Masukkan kode untuk mengaktifkan akun dan masuk.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="card p-5" id="profile">
+      <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="user"></span><span data-lang="en">Set up your profile first</span><span class="hidden" data-lang="id">Siapkan profilmu dulu</span></h2>
+      <div data-lang="en">
+        <p class="mt-3 text-sm text-muted-foreground">Job Hunt scores every job against <span class="text-foreground">your</span> profile — do this once:</p>
+        <ol class="mt-2 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>Go to <span class="text-foreground">Tracker → Profile</span> and upload your CV (PDF, DOCX, or TXT — max 5 MB) or paste the text.</li>
+          <li>Job Hunt reads your CV and builds a profile from it — skills, seniority, location, work authorization, preferences. The uploaded file isn't kept; only the text.</li>
+          <li><span class="text-foreground font-medium">Review and edit</span> the result, then save. If your profile changes later, older match scores are marked <span class="badge">stale</span> so you know to re-score.</li>
+        </ol>
+        <p class="mt-3 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning"><span data-icon="alert" data-icon-class="w-3.5 h-3.5 mt-0.5 shrink-0"></span><span>Remove personal details (phone, address, ID numbers) from your CV before uploading — the parser only needs skills and experience. Anything you leave in is your own responsibility.</span></p>
+      </div>
+      <div class="hidden" data-lang="id">
+        <p class="mt-3 text-sm text-muted-foreground">Job Hunt menilai setiap lowongan terhadap profil <span class="text-foreground">kamu</span> — lakukan sekali saja:</p>
+        <ol class="mt-2 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>Buka <span class="text-foreground">Tracker → Profile</span> lalu unggah CV-mu (PDF, DOCX, atau TXT — maks 5 MB) atau tempel teksnya.</li>
+          <li>Job Hunt membaca CV-mu dan menyusun profil darinya — skill, senioritas, lokasi, izin kerja, preferensi. File yang diunggah tidak disimpan; hanya teksnya.</li>
+          <li><span class="text-foreground font-medium">Periksa dan edit</span> hasilnya, lalu simpan. Kalau nanti profilmu berubah, skor lama ditandai <span class="badge">stale</span> supaya kamu tahu harus menilai ulang.</li>
+        </ol>
+        <p class="mt-3 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning"><span data-icon="alert" data-icon-class="w-3.5 h-3.5 mt-0.5 shrink-0"></span><span>Hapus data pribadi (telepon, alamat, nomor KTP) dari CV sebelum diunggah — parser hanya butuh skill dan pengalaman. Apa pun yang tersisa menjadi tanggung jawabmu sendiri.</span></p>
+      </div>
+    </section>
+
+    <section class="card p-5" id="searching">
+      <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="search"></span><span data-lang="en">Searching for jobs</span><span class="hidden" data-lang="id">Mencari lowongan</span></h2>
+      <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="en">
+        <li>Describe what you want in plain language — the agent searches the web and returns structured postings.</li>
+        <li>Pick a job site (LinkedIn, Jobstreet, Glints, Kalibrr, Indeed, or any) and how many postings to fetch — up to 10 by default, the most relevant ones.</li>
+        <li>Once your profile is saved, use <span class="text-foreground">Score matches</span> to score every result at once — results re-sort so the best fits float to the top.</li>
+        <li><span class="text-foreground">Save to pipeline</span> on any result adds it to your Tracker.</li>
+      </ul>
+      <ul class="mt-3 hidden list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="id">
+        <li>Jelaskan pekerjaan yang kamu cari dengan bahasa biasa — agen mencari di web dan mengembalikan lowongan terstruktur.</li>
+        <li>Pilih situs lowongan (LinkedIn, Jobstreet, Glints, Kalibrr, Indeed, atau mana saja) dan jumlah postingan yang diambil — maksimal 10 secara default, yang paling relevan.</li>
+        <li>Setelah profil tersimpan, gunakan <span class="text-foreground">Score matches</span> untuk menilai semua hasil sekaligus — hasil diurutkan ulang sehingga yang paling cocok muncul di atas.</li>
+        <li><span class="text-foreground">Save to pipeline</span> pada hasil mana pun menambahkannya ke Tracker-mu.</li>
+      </ul>
+    </section>
+
+    <section class="card p-5" id="tracker">
+      <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="kanban"></span>The Tracker</h2>
+      <div data-lang="en">
+        <ul class="mt-3 space-y-2.5 text-sm text-muted-foreground">
+          <li><span class="text-foreground font-medium">Overview</span> — stat cards, which job sites perform best for you, rejection patterns, upcoming reminders.</li>
+          <li><span class="text-foreground font-medium">Pipeline</span> — kanban board. Drag a card between columns to change its status. Cards show match-score badges once scored; <span class="text-foreground">Score matches</span> evaluates every job that's new or out of date.</li>
+          <li><span class="text-foreground font-medium">Applications</span> — filterable table (status, company, site) with inline status changes and a Match column.</li>
+          <li><span class="text-foreground font-medium">Reminders</span> — follow-ups you schedule, with due/overdue badges and one-click completion.</li>
+          <li><span class="text-foreground font-medium">Integrations</span> — connect Telegram for bot commands and reminder delivery.</li>
+        </ul>
+        <p class="mt-3 text-sm text-muted-foreground">Click any job to open the detail drawer: change status, add notes, schedule reminders, and read the full <span class="text-foreground">Profile match</span> report — score, verdict, matched/gap requirements, deal-breakers, and CV tailoring tips. Rate a report 👍/👎 to help improve scoring.</p>
+      </div>
+      <div class="hidden" data-lang="id">
+        <ul class="mt-3 space-y-2.5 text-sm text-muted-foreground">
+          <li><span class="text-foreground font-medium">Overview</span> — kartu statistik, situs lowongan dengan performa terbaik untukmu, pola penolakan, pengingat yang akan datang.</li>
+          <li><span class="text-foreground font-medium">Pipeline</span> — papan kanban. Geser kartu antar kolom untuk mengubah statusnya. Kartu menampilkan badge skor kecocokan setelah dinilai; <span class="text-foreground">Score matches</span> menilai semua lowongan yang belum dinilai atau perlu dinilai ulang.</li>
+          <li><span class="text-foreground font-medium">Applications</span> — tabel yang bisa difilter (status, perusahaan, situs) dengan perubahan status langsung dan kolom Match.</li>
+          <li><span class="text-foreground font-medium">Reminders</span> — tindak lanjut yang kamu jadwalkan, dengan badge jatuh tempo/terlambat dan penyelesaian satu klik.</li>
+          <li><span class="text-foreground font-medium">Integrations</span> — hubungkan Telegram untuk perintah bot dan pengiriman pengingat.</li>
+        </ul>
+        <p class="mt-3 text-sm text-muted-foreground">Klik lowongan mana pun untuk membuka drawer detail: ubah status, tambah catatan, jadwalkan pengingat, dan baca laporan <span class="text-foreground">Profile match</span> lengkap — skor, verdict, syarat yang cocok/kurang, deal-breaker, dan tips menyesuaikan CV. Nilai laporan 👍/👎 untuk membantu meningkatkan penilaian.</p>
+      </div>
+    </section>
+
+    <section class="card p-5" id="match-scores">
+      <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="gauge"></span><span data-lang="en">How match scores work</span><span class="hidden" data-lang="id">Cara kerja skor kecocokan</span></h2>
+      <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="en">
+        <li>Every job gets a score out of 100 with a simple verdict: <span class="text-foreground">strong · worth applying · stretch · skip</span>.</li>
+        <li><span class="text-foreground font-medium">Must-haves are checked first</span> — things like work authorization or minimum experience. A job that fails them is marked <span class="badge">skip</span>, whatever the score.</li>
+        <li>Each report shows what you match, what's missing, and tips for tailoring your CV — skim it before trusting the score.</li>
+        <li>Change your profile and older scores turn <span class="badge">stale</span> — hit <span class="text-foreground">Score matches</span> to refresh them.</li>
+      </ul>
+      <ul class="mt-3 hidden list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="id">
+        <li>Setiap lowongan mendapat skor 0–100 dengan verdict sederhana: <span class="text-foreground">strong · worth applying · stretch · skip</span>.</li>
+        <li><span class="text-foreground font-medium">Syarat wajib diperiksa dulu</span> — seperti izin kerja atau minimal pengalaman. Lowongan yang gagal ditandai <span class="badge">skip</span>, berapa pun skornya.</li>
+        <li>Setiap laporan menampilkan apa yang cocok, apa yang kurang, dan tips menyesuaikan CV-mu — baca dulu sebelum percaya skornya.</li>
+        <li>Ubah profilmu dan skor lama ditandai <span class="badge">stale</span> — tekan <span class="text-foreground">Score matches</span> untuk memperbaruinya.</li>
+      </ul>
+    </section>
+
+    <section class="card p-5" id="limits">
+      <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="clock"></span><span data-lang="en">Fair-use limits</span><span class="hidden" data-lang="id">Batas pemakaian wajar</span></h2>
+      <div data-lang="en">
+        <p class="mt-3 text-sm text-muted-foreground">To keep the AI features fast for everyone, hourly caps apply per member:</p>
+        <div class="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
+          <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">Searches</p><p class="font-semibold">10 / hour</p></div>
+          <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">Match scores</p><p class="font-semibold">20 / hour</p></div>
+          <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">CV parses</p><p class="font-semibold">5 / hour</p></div>
+        </div>
+        <p class="mt-3 text-xs text-muted-foreground">Hit a cap and you'll get a clear message — wait for the hour window to roll over.</p>
+      </div>
+      <div class="hidden" data-lang="id">
+        <p class="mt-3 text-sm text-muted-foreground">Agar fitur AI tetap cepat untuk semua orang, batas per jam berlaku untuk tiap member:</p>
+        <div class="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
+          <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">Pencarian</p><p class="font-semibold">10 / jam</p></div>
+          <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">Skor kecocokan</p><p class="font-semibold">20 / jam</p></div>
+          <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">Parsing CV</p><p class="font-semibold">5 / jam</p></div>
+        </div>
+        <p class="mt-3 text-xs text-muted-foreground">Kalau kena batas, kamu akan mendapat pesan yang jelas — tunggu sampai jendela satu jam berganti.</p>
+      </div>
+    </section>
+
+    <section class="card p-5" id="account">
+      <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="shield"></span><span data-lang="en">Your account</span><span class="hidden" data-lang="id">Akunmu</span></h2>
+      <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="en">
+        <li>If it becomes <span class="badge border-destructive/40 text-destructive">suspended</span>, API access stops — contact the admin if you think it's a mistake.</li>
+        <li>Log out from any page — the server session is revoked immediately.</li>
+      </ul>
+      <ul class="mt-3 hidden list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="id">
+        <li>Jika menjadi <span class="badge border-destructive/40 text-destructive">suspended</span>, akses API berhenti — hubungi admin kalau menurutmu itu keliru.</li>
+        <li>Logout dari halaman mana pun — sesi server langsung dicabut.</li>
+      </ul>
+    </section>
+
+  </div>
+</main>
+
+<script src="static/app.js"></script>
+<script src="static/guide.js"></script>
+</body>
+</html>
