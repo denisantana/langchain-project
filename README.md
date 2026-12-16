@@ -8,7 +8,7 @@ An AI agent that searches the web for real job postings and returns structured r
 - 🧩 **Structured output** — results are parsed into a Pydantic schema (`JobPosting` + `Source`) via `create_agent(response_format=...)`
 - 🌐 **Three interfaces** — a CLI (`main.py`), a web app (`app.py` + `index.html`), and a Telegram webhook bot
 - 🎯 **Per-request configuration** — choose the job site (LinkedIn, Jobstreet, Glints, Kalibrr, Indeed, or any site) and the number of postings (max 10, most relevant)
-- 🔐 **Email/password sign-in** — verified email registration protects the web UI, search API, and CRM dashboard; Google sign-in is optional
+- 🔐 **Email/password sign-in** — verified email registration protects the web UI, search API, and CRM dashboard
 - 🤖 **Private bot commands** — only `/start` and `/help` work in groups; all other commands require private chats
 - 📋 **Private application CRM** — save job postings, update application statuses, keep notes/status history, and view funnel statistics per user
 - ✅ **Inline search actions** — each Telegram search result has Save and Evaluate buttons
@@ -38,14 +38,14 @@ An AI agent that searches the web for real job postings and returns structured r
 ```
 ├── main.py              # CLI entrypoint — runs one hardcoded search and prints the result
 ├── agent_service.py     # Shared schemas, LLM configuration, and job-search logic
-├── app.py               # FastAPI backend — Google OAuth, protected UI/APIs, and Telegram webhook
-├── auth_service.py      # OAuth accounts, web sessions, CSRF, and Telegram linking
+├── app.py               # FastAPI backend — protected UI/APIs and Telegram webhook
+├── auth_service.py      # Password identities, web sessions, CSRF, and Telegram linking
 ├── crm_service.py       # SQLite-backed user/job/application/evaluation/reminder service
 ├── analytics_service.py # Application funnel, timing, site, and rejection analytics
 ├── evaluation_service.py # Structured LLM job-posting evaluation
 ├── match_service.py      # CV parsing, user profiles, job constraints, deal-breakers, match scoring
 ├── telegram_webhook.py  # Telegram webhook endpoint, commands, buttons, and reminders
-├── login.html           # Sign-in page shell (login/register/verify + optional Google)
+├── login.html           # Sign-in page shell (login/register/verify)
 ├── dashboard.html       # Session-authenticated private CRM dashboard shell
 ├── admin.html           # Admin-only dashboard — invites, members, admin guide
 ├── index.html           # Web UI shell — query input, site dropdown, result count, job cards
@@ -122,11 +122,6 @@ SMTP_STARTTLS=true
 SMTP_USE_SSL=false
 AUTH_DEV_SHOW_CODES=false
 
-# Optional Google sign-in
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-OAUTH_REDIRECT_URI=http://127.0.0.1:9001/api/auth/google/callback
-
 # Optional Telegram integration
 TELEGRAM_BOT_TOKEN=...
 TELEGRAM_BOT_USERNAME=your_bot_username
@@ -143,21 +138,9 @@ Passwords are stored as PBKDF2-SHA256 hashes. Registration creates a password id
 
 Configure `SMTP_*` for production verification emails. `SMTP_USE_SSL=true` is for port 465-style SSL, while `SMTP_STARTTLS=true` is for port 587-style STARTTLS. For local development only, set `AUTH_DEV_SHOW_CODES=true` to return the verification code in the registration response; keep it `false` or unset in production.
 
-Google sign-in is optional. To enable it, create a Google OAuth **Web application** client with scopes `openid email profile` and this authorized redirect URI for local development:
+`SESSION_TTL_HOURS` defaults to 168 hours. `SESSION_COOKIE_SECURE=auto` enables `Secure` cookies on HTTPS and disables them only for local HTTP; set it to `true` or `false` to override detection.
 
-```text
-http://127.0.0.1:9001/api/auth/google/callback
-```
-
-For production:
-
-```text
-https://playground.modest.id/ai-job-search/api/auth/google/callback
-```
-
-`OAUTH_REDIRECT_URI` is optional when `PUBLIC_BASE_URL` already points at the app's public root. `SESSION_TTL_HOURS` defaults to 168 hours. `SESSION_COOKIE_SECURE=auto` enables `Secure` cookies on HTTPS and disables them only for local HTTP; set it to `true` or `false` to override detection.
-
-Generate `TELEGRAM_WEBHOOK_SECRET` with `openssl rand -hex 32`. `TELEGRAM_ALLOWED_USERS` is a comma-separated allowlist of numeric Telegram user IDs for Telegram-only restricted bot access; a Telegram account linked to a web user can also use restricted commands. `TELEGRAM_ADMIN_USERS` is optional and records matching users with the `admin` role. `TELEGRAM_BOT_USERNAME` lets the dashboard create a one-click `https://t.me/...?start=link_...` integration link. `CRM_DATABASE_PATH` is optional; SQLite defaults to `data/app.db` inside the project. `PUBLIC_BASE_URL` should include the deployed subpath, such as `https://playground.modest.id/ai-job-search`, so OAuth redirects, session cookies, and login redirects use the correct path. `FOLLOWUP_CHECK_SECONDS` controls reminder polling and defaults to 300 seconds.
+Generate `TELEGRAM_WEBHOOK_SECRET` with `openssl rand -hex 32`. `TELEGRAM_ALLOWED_USERS` is a comma-separated allowlist of numeric Telegram user IDs for Telegram-only restricted bot access; a Telegram account linked to a web user can also use restricted commands. `TELEGRAM_ADMIN_USERS` is optional and records matching users with the `admin` role. `TELEGRAM_BOT_USERNAME` lets the dashboard create a one-click `https://t.me/...?start=link_...` integration link. `CRM_DATABASE_PATH` is optional; SQLite defaults to `data/app.db` inside the project. `PUBLIC_BASE_URL` should include the deployed subpath, such as `https://playground.modest.id/ai-job-search`, so session cookies and login redirects use the correct path. `FOLLOWUP_CHECK_SECONDS` controls reminder polling and defaults to 300 seconds.
 
 ## How to Run
 
@@ -179,7 +162,7 @@ Open http://127.0.0.1:9001 in your browser. Unauthenticated requests are redirec
 
 ## How to Use the Web UI
 
-1. Sign in with email/password, or Google when configured.
+1. Sign in with email/password.
 2. **What are you looking for?** — free text, e.g. `AI engineer jobs that mention LangChain, located in Jakarta Indonesia`
 3. **Job site** — restrict results to `linkedin.com`, `jobstreet.co.id`, `glints.com`, `kalibrr.com`, `indeed.com`, or select *Any site*
 4. **Number of postings** — 1 up to `SEARCH_MAX_POSTINGS` (default 10)
@@ -222,15 +205,14 @@ Response shape:
 
 ## Authentication and Private Dashboard
 
-The browser app is protected by email/password registration or optional Google OAuth2/OpenID Connect:
+The browser app is protected by email/password registration:
 
 ```text
 /login → register → email verification → /
 /login → password login → /
-/login → Google authorization → /api/auth/google/callback → /
 ```
 
-Registration checks the email against the active `REGISTRATION_MODE` (`allowlist` — legacy, same as `open`; `invite` — anyone, an optional invite code is validated when supplied; `open` — no gate), stores only a PBKDF2 password hash, and requires a six-digit email verification code. Google login verifies Google's signed ID token, requires `email_verified=true`, and follows the same mode rules. Successful sign-in issues an HttpOnly session cookie. Only hashes of session and CSRF tokens are stored. The `/` page, `/dashboard`, `/api/search`, account routes, and all `/api/crm/*` routes require this session and continue enforcing access. Mutating routes also require `X-CSRF-Token`.
+Registration checks the email against the active `REGISTRATION_MODE` (`allowlist` — legacy, same as `open`; `invite` — anyone, an optional invite code is validated when supplied; `open` — no gate), stores only a PBKDF2 password hash, and requires a six-digit email verification code. Successful sign-in issues an HttpOnly session cookie. Only hashes of session and CSRF tokens are stored. The `/` page, `/dashboard`, `/api/search`, account routes, and all `/api/crm/*` routes require this session and continue enforcing access. Mutating routes also require `X-CSRF-Token`.
 
 ### Membership & community
 
@@ -270,9 +252,6 @@ Match reports accept 👍/👎 feedback (`POST /api/match/{job_posting_id}/feedb
    invite only blocks future registrations; already-registered members are
    unaffected.
 
-Note: Google sign-in cannot carry an invite code — in `invite` mode OAuth only
-admits admin emails or already-linked accounts, so invited members must register
-with email + password.
 
 Open the CRM after signing in:
 
@@ -314,8 +293,6 @@ POST /api/auth/register
 POST /api/auth/verify-email
 POST /api/auth/resend-verification
 POST /api/auth/login
-GET  /api/auth/google
-GET  /api/auth/google/callback
 GET  /api/auth/me
 POST /api/auth/logout
 GET  /api/account/integrations
@@ -405,7 +382,7 @@ Only `/start` and `/help` are usable in group chats. Every other command is reje
 
 ### Application CRM and workflow
 
-The CRM uses an internal `users` record as the identity boundary. A user may be created by Google sign-in without Telegram, by an authorized Telegram command without Google, or by linking a Telegram account to a Google-authenticated web session. Job postings are deduplicated by canonical URL, while each user has separate application records, evaluations, follow-ups, and append-only status history.
+The CRM uses an internal `users` record as the identity boundary. A user may be created by web registration without Telegram, by an authorized Telegram command without a web account, or by linking a Telegram account to a web session. Job postings are deduplicated by canonical URL, while each user has separate application records, evaluations, follow-ups, and append-only status history.
 
 After `/search`, each result is stored as a job posting and sent as a separate Telegram message with **Save** and **Evaluate** inline buttons. Evaluation reports are stored per user and contain a score, decision, legitimacy assessment, matched/missing requirements, risks, and next steps. Evaluating an already tracked application moves it from `saved` to `evaluated`.
 

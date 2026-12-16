@@ -10,16 +10,6 @@ const verifyEmail = document.getElementById("verifyEmail");
 const verifyEmailLabel = document.getElementById("verifyEmailLabel");
 const errorMessage = document.getElementById("errorMessage");
 const successMessage = document.getElementById("successMessage");
-const googleSection = document.getElementById("googleSection");
-const googleLogin = document.getElementById("googleLogin");
-
-const oauthErrors = {
-  access_denied: "This Google account is not allowed to access the application.",
-  google_denied: "Google sign-in was cancelled or denied.",
-  oauth_exchange: "Google sign-in could not be completed. Please try again.",
-  oauth_invalid: "The sign-in request was invalid. Please try again.",
-  oauth_state: "The sign-in session expired. Please try again.",
-};
 
 const features = [
   ["search", "AI-powered job search across LinkedIn, Jobstreet, Glints and more"],
@@ -154,16 +144,9 @@ document.getElementById("resendCode").addEventListener("click", async () => {
   }
 });
 
-const oauthError = new URLSearchParams(window.location.search).get("error");
-if (oauthError) {
-  showError(oauthErrors[oauthError] || "Sign-in failed. Please try again.");
-}
-
-googleLogin.href = `${basePath}/api/auth/google`;
 fetch(`${basePath}/api/auth/providers`, { credentials: "same-origin" })
   .then((response) => (response.ok ? response.json() : {}))
   .then((providers) => {
-    googleSection.classList.toggle("hidden", !providers.google);
     const mode = providers.registration_mode;
     const registerHint = document.getElementById("registerHint");
     if (mode === "open") {

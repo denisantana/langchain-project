@@ -1,17 +1,12 @@
 import asyncio
-import base64
-import hashlib
 import json
 import logging
 import os
-import secrets
 import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 
-import httpx
-import jwt
 from fastapi import (
     Depends,
     FastAPI,
@@ -22,7 +17,6 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from jwt import PyJWKClient
 from pydantic import BaseModel, Field
 
 from agent_service import SEARCH_MAX_POSTINGS, run_job_search
@@ -31,13 +25,10 @@ from auth_service import (
     AuthError,
     account_integrations,
     authenticate_web_session,
-    consume_oauth_state,
-    create_oauth_state,
     create_telegram_link_code,
     create_web_session,
     csrf_matches,
     disconnect_telegram,
-    ensure_oauth_user,
     password_login,
     refresh_csrf_token,
     register_password_user,
@@ -88,13 +79,8 @@ from telegram_webhook import followup_reminder_loop
 from telegram_webhook import router as telegram_router
 
 BASE_DIR = Path(__file__).resolve().parent
-GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
-GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
-GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 SESSION_COOKIE_NAME = "ai_job_search_session"
 CSRF_COOKIE_NAME = "ai_job_search_csrf"
-OAUTH_STATE_COOKIE_NAME = "ai_job_search_oauth_state"
-_google_jwks_client = None
 
 logger = logging.getLogger(__name__)
 
@@ -217,31 +203,6 @@ def cookie_path(request: Request) -> str:
     return app_root_path(request) or "/"
 
 
-def oauth_cookie_path(request: Request) -> str:
-    return f"{app_root_path(request)}/api/auth" or "/api/auth"
-
-
-def request_base_url(request: Request) -> str:
-    configured = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
-    if configured:
-        return configured
-
-    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
-    host = request.headers.get(
-        "x-forwarded-host",
-        request.headers.get("host", request.url.netloc),
-    )
-    return (
-        f"{proto.split(',', 1)[0].strip()}://"
-        f"{host.split(',', 1)[0].strip()}{app_root_path(request)}"
-    )
-
-
-def oauth_redirect_uri(request: Request) -> str:
-    configured = os.getenv("OAUTH_REDIRECT_URI", "").strip()
-    return configured or f"{request_base_url(request)}/api/auth/google/callback"
-
-
 def cookie_is_secure(request: Request) -> bool:
     configured = os.getenv("SESSION_COOKIE_SECURE", "auto").strip().lower()
     if configured in {"true", "1", "yes", "on"}:
@@ -284,10 +245,8 @@ def set_auth_cookies(
 
 def clear_auth_cookies(response, request: Request):
     path = cookie_path(request)
-    oauth_path = oauth_cookie_path(request)
     response.delete_cookie(SESSION_COOKIE_NAME, path=path)
     response.delete_cookie(CSRF_COOKIE_NAME, path=path)
-    response.delete_cookie(OAUTH_STATE_COOKIE_NAME, path=oauth_path)
 
 
 def web_session(request: Request) -> dict:
@@ -365,47 +324,6 @@ def rate_limit(user_id: int, bucket: str):
     _rate_hits[key] = hits
 
 
-def google_configuration() -> tuple[str, str]:
-    return (
-        os.getenv("GOOGLE_CLIENT_ID", "").strip(),
-        os.getenv("GOOGLE_CLIENT_SECRET", "").strip(),
-    )
-
-
-def google_jwks_client() -> PyJWKClient:
-    global _google_jwks_client
-    if _google_jwks_client is None:
-        _google_jwks_client = PyJWKClient(GOOGLE_JWKS_URL)
-    return _google_jwks_client
-
-
-def verify_google_id_token(id_token: str, expected_nonce: str) -> dict:
-    client_id, _ = google_configuration()
-    signing_key = google_jwks_client().get_signing_key_from_jwt(id_token).key
-    claims = jwt.decode(
-        id_token,
-        signing_key,
-        algorithms=["RS256"],
-        audience=client_id,
-        options={"verify_iss": False},
-    )
-    if claims.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
-        raise AuthError("Invalid Google token issuer.")
-    if claims.get("nonce") != expected_nonce:
-        raise AuthError("Invalid Google sign-in nonce.")
-    return claims
-
-
-def oauth_error_redirect(request: Request, error: str) -> RedirectResponse:
-    location = f"{app_root_path(request)}/login?error={error}"
-    response = RedirectResponse(location, status_code=303)
-    response.delete_cookie(
-        OAUTH_STATE_COOKIE_NAME,
-        path=oauth_cookie_path(request),
-    )
-    return response
-
-
 def public_auth_request(request: Request):
     if request.headers.get("x-requested-with") != "fetch":
         raise HTTPException(status_code=403, detail="Invalid auth request")
@@ -431,10 +349,8 @@ def login_page():
 
 @app.get("/api/auth/providers")
 def auth_providers():
-    client_id, client_secret = google_configuration()
     return {
         "password": True,
-        "google": bool(client_id and client_secret),
         "registration_mode": registration_mode(),
     }
 
@@ -493,116 +409,6 @@ def password_login_route(
         raise auth_error_response(exc) from exc
     return session_response(request, user)
 
-
-@app.get("/api/auth/google")
-def google_login(request: Request):
-    client_id, client_secret = google_configuration()
-    if not client_id or not client_secret:
-        raise HTTPException(status_code=503, detail="Google login is not configured")
-
-    state = secrets.token_urlsafe(32)
-    nonce = secrets.token_urlsafe(24)
-    code_verifier = secrets.token_urlsafe(64)
-    code_challenge = (
-        base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest())
-        .decode()
-        .rstrip("=")
-    )
-    create_oauth_state(state, code_verifier, nonce)
-
-    query = urlencode(
-        {
-            "client_id": client_id,
-            "redirect_uri": oauth_redirect_uri(request),
-            "response_type": "code",
-            "scope": "openid email profile",
-            "state": state,
-            "nonce": nonce,
-            "code_challenge": code_challenge,
-            "code_challenge_method": "S256",
-            "prompt": "select_account",
-        }
-    )
-    response = RedirectResponse(
-        f"{GOOGLE_AUTHORIZATION_ENDPOINT}?{query}", status_code=303
-    )
-    response.set_cookie(
-        OAUTH_STATE_COOKIE_NAME,
-        state,
-        path=oauth_cookie_path(request),
-        secure=cookie_is_secure(request),
-        httponly=True,
-        samesite="lax",
-        max_age=600,
-    )
-    return response
-
-
-@app.get("/api/auth/google/callback")
-async def google_callback(
-    request: Request,
-    code: str = "",
-    state: str = "",
-    error: str = "",
-):
-    if error:
-        return oauth_error_redirect(request, "google_denied")
-    if not code or not state:
-        return oauth_error_redirect(request, "oauth_invalid")
-    if request.cookies.get(OAUTH_STATE_COOKIE_NAME) != state:
-        return oauth_error_redirect(request, "oauth_state")
-
-    try:
-        oauth_state = consume_oauth_state(state)
-        client_id, client_secret = google_configuration()
-        async with httpx.AsyncClient(timeout=30) as client:
-            token_response = await client.post(
-                GOOGLE_TOKEN_ENDPOINT,
-                data={
-                    "client_id": client_id,
-                    "client_secret": client_secret,
-                    "code": code,
-                    "code_verifier": oauth_state["code_verifier"],
-                    "grant_type": "authorization_code",
-                    "redirect_uri": oauth_redirect_uri(request),
-                },
-            )
-        if token_response.status_code >= 400:
-            logger.warning(
-                "Google token exchange failed with HTTP %s",
-                token_response.status_code,
-            )
-            return oauth_error_redirect(request, "oauth_exchange")
-
-        id_token = token_response.json().get("id_token", "")
-        claims = await asyncio.to_thread(
-            verify_google_id_token,
-            id_token,
-            oauth_state["nonce"],
-        )
-        email = claims.get("email", "").strip().lower()
-        if not email or not claims.get("email_verified"):
-            raise AuthError("Google did not provide a verified email address.")
-
-        user = ensure_oauth_user(
-            "google",
-            claims["sub"],
-            email=email,
-            display_name=claims.get("name", "") or email,
-        )
-        session_token, csrf_token, _ = create_web_session(user["id"])
-    except AuthError, httpx.HTTPError, jwt.PyJWTError, KeyError:
-        logger.exception("Google OAuth callback failed")
-        return oauth_error_redirect(request, "access_denied")
-
-    root_path = app_root_path(request)
-    response = RedirectResponse(f"{root_path}/" if root_path else "/", status_code=303)
-    set_auth_cookies(response, request, session_token, csrf_token)
-    response.delete_cookie(
-        OAUTH_STATE_COOKIE_NAME,
-        path=oauth_cookie_path(request),
-    )
-    return response
 
 
 @app.get("/api/auth/me")

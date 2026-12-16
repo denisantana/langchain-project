@@ -140,15 +140,6 @@ def initialize_schema(connection: sqlite3.Connection):
             created_at TEXT NOT NULL
         );
 
-        CREATE TABLE IF NOT EXISTS oauth_states (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            state_hash TEXT NOT NULL UNIQUE,
-            code_verifier TEXT NOT NULL,
-            nonce TEXT NOT NULL,
-            expires_at TEXT NOT NULL,
-            created_at TEXT NOT NULL
-        );
-
         CREATE TABLE IF NOT EXISTS telegram_link_codes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -290,8 +281,6 @@ def initialize_schema(connection: sqlite3.Connection):
             ON web_sessions (token_hash);
         CREATE INDEX IF NOT EXISTS idx_web_sessions_user
             ON web_sessions (user_id, expires_at);
-        CREATE INDEX IF NOT EXISTS idx_oauth_states_expiry
-            ON oauth_states (expires_at);
         CREATE INDEX IF NOT EXISTS idx_telegram_link_codes_user
             ON telegram_link_codes (user_id, expires_at);
         CREATE INDEX IF NOT EXISTS idx_match_reports_user_job
