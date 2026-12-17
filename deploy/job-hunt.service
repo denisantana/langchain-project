@@ -1,0 +1,17 @@
+[Unit]
+Description=Job Hunt — AI job search web app (FastAPI/uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Deployment runs as root; the app reads .env from WorkingDirectory.
+WorkingDirectory=/root/langchain-project
+ExecStart=/root/.local/bin/uv run python -m uvicorn app:app --host 127.0.0.1 --port 9001 --root-path /job-hunt
+Restart=always
+RestartSec=5
+
+# SQLite lives at data/app.db under WorkingDirectory — include it in backups.
+
+[Install]
+WantedBy=multi-user.target

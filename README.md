@@ -58,6 +58,8 @@ An AI agent that searches the web for real job postings and returns structured r
 ├── styles/input.css     # Tailwind source — theme tokens and component classes
 ├── package.json         # Build-time-only Tailwind CLI (not used at runtime)
 ├── telegram_setup.py    # CLI helper for set/info/delete of the Telegram webhook
+├── deploy/job-hunt.service # systemd unit for the production deployment
+├── deploy/nginx.conf    # nginx location block for the /job-hunt subpath
 ├── bot_content.json     # Community rules used by Telegram commands
 ├── data/                # Local SQLite application data (created automatically, not committed)
 ├── .env                 # API keys and bot secrets (not committed)
@@ -90,8 +92,8 @@ server.
 ## Setup
 
 ```bash
-git clone https://github.com/denisantana/ai-job-search
-cd ai-job-search
+git clone https://github.com/denisantana/langchain-project
+cd langchain-project
 uv sync
 ```
 
@@ -140,7 +142,7 @@ Configure `SMTP_*` for production verification emails. `SMTP_USE_SSL=true` is fo
 
 `SESSION_TTL_HOURS` defaults to 168 hours. `SESSION_COOKIE_SECURE=auto` enables `Secure` cookies on HTTPS and disables them only for local HTTP; set it to `true` or `false` to override detection.
 
-Generate `TELEGRAM_WEBHOOK_SECRET` with `openssl rand -hex 32`. `TELEGRAM_ALLOWED_USERS` is a comma-separated allowlist of numeric Telegram user IDs for Telegram-only restricted bot access; a Telegram account linked to a web user can also use restricted commands. `TELEGRAM_ADMIN_USERS` is optional and records matching users with the `admin` role. `TELEGRAM_BOT_USERNAME` lets the dashboard create a one-click `https://t.me/...?start=link_...` integration link. `CRM_DATABASE_PATH` is optional; SQLite defaults to `data/app.db` inside the project. `PUBLIC_BASE_URL` should include the deployed subpath, such as `https://playground.modest.id/ai-job-search`, so session cookies and login redirects use the correct path. `FOLLOWUP_CHECK_SECONDS` controls reminder polling and defaults to 300 seconds.
+Generate `TELEGRAM_WEBHOOK_SECRET` with `openssl rand -hex 32`. `TELEGRAM_ALLOWED_USERS` is a comma-separated allowlist of numeric Telegram user IDs for Telegram-only restricted bot access; a Telegram account linked to a web user can also use restricted commands. `TELEGRAM_ADMIN_USERS` is optional and records matching users with the `admin` role. `TELEGRAM_BOT_USERNAME` lets the dashboard create a one-click `https://t.me/...?start=link_...` integration link. `CRM_DATABASE_PATH` is optional; SQLite defaults to `data/app.db` inside the project. `PUBLIC_BASE_URL` should include the deployed subpath, such as `https://lab.modest.id/job-hunt`, so session cookies and login redirects use the correct path. `FOLLOWUP_CHECK_SECONDS` controls reminder polling and defaults to 300 seconds.
 
 ## How to Run
 
@@ -450,7 +452,7 @@ The application must be reachable through HTTPS, for example through an nginx re
 
 ```bash
 uv run python telegram_setup.py set \
-  --url https://playground.modest.id/ai-job-search/api/telegram/webhook
+  --url https://lab.modest.id/job-hunt/api/telegram/webhook
 ```
 
 Inspect webhook status:
@@ -466,6 +468,61 @@ uv run python telegram_setup.py delete
 ```
 
 Do not run a polling bot and webhook for the same token at the same time. Community rules can be edited in `bot_content.json`; restart the FastAPI service after editing them.
+
+## Deploying
+
+Production runs behind nginx at `https://lab.modest.id/job-hunt` — an nginx
+location block strips the `/job-hunt` prefix while uvicorn runs with
+`--root-path /job-hunt`, and `PUBLIC_BASE_URL` covers redirects and cookie
+paths. Ready-to-copy configs live in `deploy/`:
+
+```bash
+# on the server (runs as root)
+git clone https://github.com/denisantana/langchain-project /root/langchain-project
+cd /root/langchain-project
+uv sync
+cp .env /root/langchain-project/.env   # fill in secrets + the vars below
+
+sudo cp deploy/job-hunt.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now job-hunt
+
+sudo cp deploy/nginx.conf /etc/nginx/conf.d/job-hunt.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+TLS comes from Let's Encrypt via certbot's nginx plugin — it issues the cert
+and adds the `listen 443 ssl` lines to the `lab.modest.id` server block (run
+after the nginx config above is in place; port 80 must be reachable for the
+HTTP challenge):
+
+```bash
+apt update && apt install -y certbot python3-certbot-nginx  # if not installed
+certbot --nginx -d lab.modest.id
+certbot renew --dry-run   # verify auto-renewal works
+```
+
+For manual wiring instead, use `certbot certonly --nginx -d lab.modest.id` and
+point `ssl_certificate`/`ssl_certificate_key` at
+`/etc/letsencrypt/live/lab.modest.id/`.
+
+Production `.env` additions:
+
+```bash
+PUBLIC_BASE_URL=https://lab.modest.id/job-hunt
+```
+
+Adjust `WorkingDirectory` and the `uv` path in `deploy/job-hunt.service` if the
+app lives elsewhere (`which uv`); the unit runs uvicorn on `127.0.0.1:9001`.
+After the service is up, point Telegram at the new host:
+
+```bash
+uv run python telegram_setup.py set \
+  --url https://lab.modest.id/job-hunt/api/telegram/webhook
+```
+
+Redeploys are `git pull && uv sync && sudo systemctl restart job-hunt`. SQLite
+(`data/app.db`) persists across restarts — include it in server backups.
 
 ## How It Works
 
