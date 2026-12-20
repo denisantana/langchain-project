@@ -571,7 +571,7 @@ the server.
 6. **Verify end to end**:
 
    ```bash
-   curl -sI https://lab.modest.id/job-hunt/login   # expect: 200
+   curl -s -o /dev/null -w '%{http_code}\n' https://lab.modest.id/job-hunt/login   # expect: 200
    ```
 
    Open `https://lab.modest.id/job-hunt` in a browser, register, and confirm
