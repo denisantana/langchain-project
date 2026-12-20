@@ -8,7 +8,7 @@ from langchain.agents import create_agent
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
-from agent_service import llm
+from agent_service import get_llm
 from crm_service import CRMError, get_job_posting, session, utc_now
 
 logger = logging.getLogger(__name__)
@@ -330,7 +330,7 @@ the CV does not state them.
 {cv_text[:MAX_CV_TEXT_CHARS]}
 </cv>
 """.strip()
-    agent = create_agent(model=llm, tools=[], response_format=UserProfile)
+    agent = create_agent(model=get_llm(), tools=[], response_format=UserProfile)
     result = agent.invoke({"messages": [HumanMessage(content=prompt)]})
     return result["structured_response"]
 
@@ -358,7 +358,7 @@ Company: {job_posting.get("company") or "Unavailable"}
 Location: {job_posting.get("location") or "Unavailable"}
 Requirements: {job_posting.get("requirements") or "Unavailable"}
 """.strip()
-    agent = create_agent(model=llm, tools=[], response_format=JobConstraints)
+    agent = create_agent(model=get_llm(), tools=[], response_format=JobConstraints)
     result = agent.invoke({"messages": [HumanMessage(content=prompt)]})
     constraints = result["structured_response"]
     _save_constraints(job_posting["id"], constraints)
@@ -412,7 +412,7 @@ Return:
   detected deal-breakers
 - tailoring_tips: concrete advice for positioning the CV for this role, max 5
 """.strip()
-    agent = create_agent(model=llm, tools=[], response_format=MatchEvaluation)
+    agent = create_agent(model=get_llm(), tools=[], response_format=MatchEvaluation)
     result = agent.invoke({"messages": [HumanMessage(content=prompt)]})
     return result["structured_response"]
 

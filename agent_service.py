@@ -3,7 +3,7 @@ import os
 import time
 from typing import List
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from langchain.agents import create_agent
 from langchain.tools import tool
 from langchain_core.messages import HumanMessage
@@ -45,20 +45,37 @@ class AgentResponse(BaseModel):
     )
 
 
-llm = ChatOpenAI(
-    model="nvidia/nemotron-3-ultra-550b-a55b:free",
-    base_url="https://openrouter.ai/api/v1",
-    api_key=os.getenv("OPENROUTER_API_KEY"),
-    extra_body={
-        "models": [
-            "nvidia/nemotron-3-ultra-550b-a55b:free",
-            "google/gemma-4-31b-it:free",
-            "recursive/flint-v1.0:free",
-        ]
-    },
-    max_tokens=4096,
-    temperature=0,
+_DEFAULT_MODELS = (
+    "recursive/flint-v1.1:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
 )
+
+_llm: ChatOpenAI | None = None
+_llm_models: tuple[str, ...] = ()
+
+
+def _configured_models() -> tuple[str, ...]:
+    raw = dotenv_values().get("OPENROUTER_MODELS") or os.getenv("OPENROUTER_MODELS", "")
+    models = tuple(m.strip() for m in raw.split(",") if m.strip())
+    return models or _DEFAULT_MODELS
+
+
+def get_llm() -> ChatOpenAI:
+    global _llm, _llm_models
+    models = _configured_models()
+    if _llm is None or models != _llm_models:
+        _llm = ChatOpenAI(
+            model=models[0],
+            base_url="https://openrouter.ai/api/v1",
+            api_key=os.getenv("OPENROUTER_API_KEY"),
+            extra_body={"models": list(models)},
+            max_tokens=4096,
+            temperature=0,
+        )
+        _llm_models = models
+    return _llm
+
 
 _RAW_CONTENT_LIMIT = 4000  # "closed" banners sit near the top of a page
 _SEARCH_CACHE_TTL_SECONDS = 30 * 60
@@ -109,7 +126,7 @@ def run_job_search(
         return output
 
     agent = create_agent(
-        model=llm, tools=[tavily_search], response_format=AgentResponse
+        model=get_llm(), tools=[tavily_search], response_format=AgentResponse
     )
 
     site_clause = f"restricted to {site}" if site else "on job listing websites"
@@ -131,6 +148,8 @@ def run_job_search(
     )
     result = agent.invoke({"messages": [HumanMessage(content=prompt)]})
     response = result["structured_response"]
+    if response is None:
+        raise RuntimeError("Model returned no structured response")
 
     _search_cache[key] = (now, response)
     if len(_search_cache) > _SEARCH_CACHE_MAX_ENTRIES:
