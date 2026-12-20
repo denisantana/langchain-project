@@ -149,9 +149,23 @@ def run_job_search(
     result = agent.invoke({"messages": [HumanMessage(content=prompt)]})
     response = result["structured_response"]
     if response is None:
+        result = agent.invoke(
+            {
+                "messages": result["messages"]
+                + [
+                    HumanMessage(
+                        content="You did not finish. Call the AgentResponse tool "
+                        "now with the results you already have."
+                    )
+                ]
+            }
+        )
+        response = result["structured_response"]
+    if response is None:
         raise RuntimeError("Model returned no structured response")
 
     _search_cache[key] = (now, response)
+
     if len(_search_cache) > _SEARCH_CACHE_MAX_ENTRIES:
         oldest = min(_search_cache, key=lambda k: _search_cache[k][0])
         del _search_cache[oldest]
