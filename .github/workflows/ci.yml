@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Format
+        run: |
+          uv run black --check .
+          uv run isort --check-only .
+
+      - name: Compile
+        run: >-
+          uv run python -m compileall -q
+          agent_service.py analytics_service.py app.py auth_service.py
+          crm_service.py evaluation_service.py main.py match_service.py
+          telegram_setup.py telegram_webhook.py
+
+      - name: JavaScript syntax
+        run: for f in static/*.js; do node --check "$f"; done
+
+      - name: Lockfile
+        run: uv lock --check
+
+      - name: Boot smoke test
+        env:
+          OPENROUTER_API_KEY: ci-dummy
+          TAVILY_API_KEY: ci-dummy
+        run: uv run python -c "import app"

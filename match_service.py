@@ -21,7 +21,8 @@ class UserProfile(BaseModel):
 
     full_name: str = ""
     headline: str = Field(
-        default="", description="One-line professional headline, e.g. 'Backend Engineer'"
+        default="",
+        description="One-line professional headline, e.g. 'Backend Engineer'",
     )
     skills: list[str] = Field(
         default_factory=list, description="Technical and professional skills"
@@ -44,7 +45,8 @@ class UserProfile(BaseModel):
         default=None, description="Whether the candidate would relocate"
     )
     work_authorization: str = Field(
-        default="", description="Citizenship or work authorization, e.g. 'Indonesia citizen'"
+        default="",
+        description="Citizenship or work authorization, e.g. 'Indonesia citizen'",
     )
     languages: list[str] = Field(default_factory=list)
     salary_expectation: str = ""
@@ -116,7 +118,7 @@ def get_profile(user_id: int) -> dict | None:
     profile = dict(row)
     try:
         profile["profile"] = json.loads(profile["profile_json"])
-    except (json.JSONDecodeError, TypeError):
+    except json.JSONDecodeError, TypeError:
         profile["profile"] = {}
     return profile
 
@@ -241,7 +243,7 @@ def match_report_for_posting(
     report = dict(row)
     try:
         report["report"] = json.loads(report["report_json"])
-    except (json.JSONDecodeError, TypeError):
+    except json.JSONDecodeError, TypeError:
         report["report"] = {}
     return report
 
@@ -289,9 +291,7 @@ def extract_cv_text(filename: str, content: bytes) -> str:
             from docx import Document
 
             document = Document(BytesIO(content))
-            text = "\n".join(
-                paragraph.text for paragraph in document.paragraphs
-            )
+            text = "\n".join(paragraph.text for paragraph in document.paragraphs)
         except Exception as exc:
             raise CRMError("Could not read the DOCX file.") from exc
     elif name.endswith((".txt", ".md")):
@@ -456,9 +456,7 @@ def _shares_region(a: str, b: str) -> bool:
     return bool(tokens_a & tokens_b)
 
 
-def check_deal_breakers(
-    profile: UserProfile, constraints: JobConstraints
-) -> list[str]:
+def check_deal_breakers(profile: UserProfile, constraints: JobConstraints) -> list[str]:
     breaks = []
 
     required_years = constraints.min_years_experience
@@ -471,8 +469,10 @@ def check_deal_breakers(
 
     required_auth = (constraints.work_authorization_required or "").strip()
     candidate_auth = (profile.work_authorization or "").strip()
-    if required_auth and candidate_auth and not _shares_region(
-        required_auth, candidate_auth
+    if (
+        required_auth
+        and candidate_auth
+        and not _shares_region(required_auth, candidate_auth)
     ):
         breaks.append(
             f"Job requires: {required_auth.rstrip('.')}; the profile states "
@@ -502,7 +502,9 @@ def check_deal_breakers(
 _SENIORITY_SCORES = {"match": 100, "under": 45, "over": 70, "unclear": 60}
 
 
-def _composite(evaluation: MatchEvaluation, deal_breakers: list[str]) -> tuple[int, str]:
+def _composite(
+    evaluation: MatchEvaluation, deal_breakers: list[str]
+) -> tuple[int, str]:
     score = round(
         evaluation.skills_match * 0.5
         + evaluation.domain_fit * 0.3

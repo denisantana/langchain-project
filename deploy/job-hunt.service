@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 # Deployment runs as root; the app reads .env from WorkingDirectory.
-WorkingDirectory=/root/langchain-project
+WorkingDirectory=/var/www/langchain-project
 ExecStart=/root/.local/bin/uv run python -m uvicorn app:app --host 127.0.0.1 --port 9001 --root-path /job-hunt
 Restart=always
 RestartSec=5

@@ -2,6 +2,8 @@ import asyncio
 import json
 import logging
 import os
+import sqlite3
+import subprocess
 import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -47,6 +49,7 @@ from crm_service import (
     change_application_status,
     complete_follow_up,
     create_follow_up,
+    create_invite_code,
     delete_application,
     evaluation_for_application,
     get_application,
@@ -56,14 +59,12 @@ from crm_service import (
     list_invite_codes,
     list_members,
     parse_due_at,
+    revoke_invite_code,
     save_job_for_user,
     schedule_status_follow_up,
-    set_match_feedback,
-    set_membership_status,
-    create_invite_code,
-    revoke_invite_code,
-    upsert_job_posting,
 )
+from crm_service import session as db_session
+from crm_service import set_match_feedback, set_membership_status, upsert_job_posting
 from match_service import (
     UserProfile,
     evaluate_match,
@@ -81,6 +82,28 @@ from telegram_webhook import router as telegram_router
 BASE_DIR = Path(__file__).resolve().parent
 SESSION_COOKIE_NAME = "ai_job_search_session"
 CSRF_COOKIE_NAME = "ai_job_search_csrf"
+
+
+def _app_commit() -> str:
+    configured = os.getenv("APP_COMMIT", "").strip()
+    if configured:
+        return configured
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=BASE_DIR,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if result.returncode == 0:
+            return result.stdout.strip() or "unknown"
+    except OSError, subprocess.SubprocessError:
+        pass
+    return "unknown"
+
+
+APP_COMMIT = _app_commit()
 
 logger = logging.getLogger(__name__)
 
@@ -342,6 +365,20 @@ def session_response(request: Request, user: dict) -> JSONResponse:
     return response
 
 
+@app.get("/api/health")
+def health_check():
+    try:
+        with db_session() as connection:
+            connection.execute("SELECT 1").fetchone()
+    except sqlite3.Error:
+        logger.exception("Health check failed")
+        return JSONResponse(
+            {"status": "error", "detail": "database unreachable"},
+            status_code=503,
+        )
+    return {"status": "ok", "commit": APP_COMMIT}
+
+
 @app.get("/login")
 def login_page():
     return FileResponse(BASE_DIR / "login.html")
@@ -408,7 +445,6 @@ def password_login_route(
     except AuthError as exc:
         raise auth_error_response(exc) from exc
     return session_response(request, user)
-
 
 
 @app.get("/api/auth/me")
@@ -778,7 +814,9 @@ def profile_reparse(user: dict = Depends(csrf_web_session)):
         parsed = parse_cv_to_profile(profile_row["cv_text"])
     except Exception as exc:
         logger.exception("CV re-parse failed")
-        raise HTTPException(status_code=502, detail="Could not re-parse the CV.") from exc
+        raise HTTPException(
+            status_code=502, detail="Could not re-parse the CV."
+        ) from exc
     return {"profile": parsed.model_dump(), "cv_text": profile_row["cv_text"]}
 
 
@@ -900,9 +938,7 @@ def user_guide_page():
 
 @app.get("/admin-guide")
 def admin_guide_page(request: Request):
-    return RedirectResponse(
-        f"{app_root_path(request)}/admin#guide", status_code=303
-    )
+    return RedirectResponse(f"{app_root_path(request)}/admin#guide", status_code=303)
 
 
 # ---------- admin ----------
@@ -950,9 +986,7 @@ def admin_invite_create(
 
 
 @app.post("/api/admin/invites/{invite_id}/revoke")
-def admin_invite_revoke(
-    invite_id: int, user: dict = Depends(admin_web_session)
-):
+def admin_invite_revoke(invite_id: int, user: dict = Depends(admin_web_session)):
     try:
         invite = revoke_invite_code(invite_id)
     except CRMError as exc:
