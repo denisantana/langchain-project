@@ -19,6 +19,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from openai import RateLimitError
 from pydantic import BaseModel, Field
 
 from agent_service import SEARCH_MAX_POSTINGS, run_job_search
@@ -518,10 +519,12 @@ def search(
         return run_job_search(req.query, req.site, req.count)
     except Exception as exc:
         logger.exception("Job search failed")
-        raise HTTPException(
-            status_code=502,
-            detail="Search providers are unavailable right now. Try again later.",
-        ) from exc
+        detail = (
+            "Daily free search quota reached — try again tomorrow."
+            if isinstance(exc, RateLimitError)
+            else "Search providers are unavailable right now. Try again later."
+        )
+        raise HTTPException(status_code=502, detail=detail) from exc
 
 
 @app.get("/api/account/integrations")
