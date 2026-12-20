@@ -62,11 +62,9 @@ from crm_service import (
     revoke_invite_code,
     save_job_for_user,
     schedule_status_follow_up,
-    session as db_session,
-    set_match_feedback,
-    set_membership_status,
-    upsert_job_posting,
 )
+from crm_service import session as db_session
+from crm_service import set_match_feedback, set_membership_status, upsert_job_posting
 from match_service import (
     UserProfile,
     evaluate_match,
@@ -100,7 +98,7 @@ def _app_commit() -> str:
         )
         if result.returncode == 0:
             return result.stdout.strip() or "unknown"
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         pass
     return "unknown"
 
