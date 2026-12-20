@@ -5,7 +5,7 @@ from langchain.agents import create_agent
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
-from agent_service import llm
+from agent_service import get_llm
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ Return a practical evaluation for a job seeker:
 - risks: possible concerns for the applicant
 - next_steps: concrete actions the applicant should take
 """.strip()
-    agent = create_agent(model=llm, tools=[], response_format=JobEvaluation)
+    agent = create_agent(model=get_llm(), tools=[], response_format=JobEvaluation)
     result = agent.invoke({"messages": [HumanMessage(content=prompt)]})
     return result["structured_response"]
 

@@ -514,7 +514,14 @@ def search(
     user: dict = Depends(csrf_web_session),
 ):
     rate_limit(user["id"], "search")
-    return run_job_search(req.query, req.site, req.count)
+    try:
+        return run_job_search(req.query, req.site, req.count)
+    except Exception as exc:
+        logger.exception("Job search failed")
+        raise HTTPException(
+            status_code=502,
+            detail="Search providers are unavailable right now. Try again later.",
+        ) from exc
 
 
 @app.get("/api/account/integrations")
