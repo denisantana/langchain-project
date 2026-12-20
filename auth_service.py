@@ -133,8 +133,7 @@ def authenticate_web_session(raw_token: str) -> dict | None:
 
         user = dict(row)
         if user.get("email", "").strip().lower() in admin_emails() and (
-            user.get("role") != "admin"
-            or user.get("membership_status") != "active"
+            user.get("role") != "admin" or user.get("membership_status") != "active"
         ):
             connection.execute(
                 """

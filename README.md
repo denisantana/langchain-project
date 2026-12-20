@@ -2,6 +2,43 @@
 
 An AI agent that searches the web for real job postings and returns structured results — runnable as a CLI script, through a web UI, or through a Telegram bot.
 
+```mermaid
+flowchart TD
+    subgraph clients[Interfaces]
+        CLI["main.py — CLI"]
+        WEB["Web UI<br/>search · tracker · admin"]
+        TG["Telegram bot"]
+    end
+
+    subgraph app[FastAPI backend]
+        AUTH["auth_service<br/>password auth, sessions, CSRF"]
+        AGENT["agent_service<br/>LangChain search agent"]
+        CRM["crm_service<br/>users, applications, reminders"]
+        MATCH["match_service<br/>CV parsing, match scoring"]
+        EVAL["evaluation_service<br/>job evaluations"]
+        HOOK["telegram_webhook<br/>commands, inline buttons"]
+    end
+
+    DB[("SQLite<br/>data/app.db")]
+    TAV["Tavily search API"]
+    LLM["OpenRouter LLMs"]
+    TAPI["Telegram Bot API"]
+
+    WEB --> AUTH
+    WEB --> AGENT
+    WEB --> CRM
+    WEB --> MATCH
+    CLI --> AGENT
+    TG --> TAPI --> HOOK --> CRM
+    AGENT --> TAV
+    AGENT --> LLM
+    MATCH --> LLM
+    EVAL --> LLM
+    AUTH --> DB
+    CRM --> DB
+    MATCH --> DB
+```
+
 ## Features
 
 - 🔍 **Real web search** — the agent calls `TavilySearch` and answers only from real results (no fabricated postings)
@@ -209,9 +246,10 @@ Response shape:
 
 The browser app is protected by email/password registration:
 
-```text
-/login → register → email verification → /
-/login → password login → /
+```mermaid
+flowchart LR
+    A["/login → register"] --> B["email verification<br/>6-digit code"] --> C["/"]
+    D["/login → password"] --> C
 ```
 
 Registration checks the email against the active `REGISTRATION_MODE` (`allowlist` — legacy, same as `open`; `invite` — anyone, an optional invite code is validated when supplied; `open` — no gate), stores only a PBKDF2 password hash, and requires a six-digit email verification code. Successful sign-in issues an HttpOnly session cookie. Only hashes of session and CSRF tokens are stored. The `/` page, `/dashboard`, `/api/search`, account routes, and all `/api/crm/*` routes require this session and continue enforcing access. Mutating routes also require `X-CSRF-Token`.
@@ -290,6 +328,7 @@ older scores stale.
 Auth/account endpoints:
 
 ```text
+GET  /api/health              # unauthenticated liveness/DB check for CI/CD and uptime monitors
 GET  /api/auth/providers
 POST /api/auth/register
 POST /api/auth/verify-email
@@ -471,67 +510,165 @@ Do not run a polling bot and webhook for the same token at the same time. Commun
 
 ## Deploying
 
-Production runs behind nginx at `https://lab.modest.id/job-hunt` — an nginx
+Production runs behind nginx at `https://lab.modest.id/job-hunt` — the nginx
 location block strips the `/job-hunt` prefix while uvicorn runs with
 `--root-path /job-hunt`, and `PUBLIC_BASE_URL` covers redirects and cookie
-paths. Ready-to-copy configs live in `deploy/`:
+paths. Ready-to-copy configs live in `deploy/`. All commands run as root on
+the server.
+
+### First deploy
+
+1. **Clone and install** — adjust the path if the app should live elsewhere
+   (update `WorkingDirectory` in `deploy/job-hunt.service` to match):
+
+   ```bash
+   git clone https://github.com/denisantana/langchain-project /root/langchain-project
+   cd /root/langchain-project
+   uv sync          # install uv first if missing: curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+2. **Configure `.env`** — copy your local `.env` (it's gitignored) and set the
+   production values:
+
+   ```bash
+   PUBLIC_BASE_URL=https://lab.modest.id/job-hunt
+   AUTH_DEV_SHOW_CODES=false
+   # fill in TAVILY_API_KEY, OPENROUTER_API_KEY, SMTP_*, TELEGRAM_*, ADMIN_EMAILS
+   ```
+
+3. **Install and start the service** — check `which uv` matches the
+   `ExecStart` path in `deploy/job-hunt.service` (`/root/.local/bin/uv`),
+   then:
+
+   ```bash
+   cp deploy/job-hunt.service /etc/systemd/system/
+   systemctl daemon-reload
+   systemctl enable --now job-hunt
+   systemctl status job-hunt          # expect: active (running)
+   curl -s http://127.0.0.1:9001/api/auth/providers
+   ```
+
+4. **Wire up nginx** — copy the location block, then test and reload:
+
+   ```bash
+   cp deploy/nginx.conf /etc/nginx/conf.d/job-hunt.conf
+   nginx -t && systemctl reload nginx
+   ```
+
+5. **Issue the TLS cert** — certbot edits the `lab.modest.id` server block
+   with `listen 443 ssl` (port 80 must be reachable for the HTTP challenge):
+
+   ```bash
+   apt update && apt install -y certbot python3-certbot-nginx  # if not installed
+   certbot --nginx -d lab.modest.id
+   certbot renew --dry-run   # verify auto-renewal works
+   ```
+
+   Manual alternative: `certbot certonly --nginx -d lab.modest.id`, then point
+   `ssl_certificate`/`ssl_certificate_key` at
+   `/etc/letsencrypt/live/lab.modest.id/`.
+
+6. **Verify end to end**:
+
+   ```bash
+   curl -sI https://lab.modest.id/job-hunt/login   # expect: 200
+   ```
+
+   Open `https://lab.modest.id/job-hunt` in a browser, register, and confirm
+   the session survives a redirect to `/login` and back.
+
+7. **Point Telegram at the new host** (skip if the bot isn't used):
+
+   ```bash
+   uv run python telegram_setup.py set \
+     --url https://lab.modest.id/job-hunt/api/telegram/webhook
+   uv run python telegram_setup.py info   # confirm pending_update_count = 0
+   ```
+
+### Redeploy
 
 ```bash
-# on the server (runs as root)
-git clone https://github.com/denisantana/langchain-project /root/langchain-project
 cd /root/langchain-project
-uv sync
-cp .env /root/langchain-project/.env   # fill in secrets + the vars below
-
-sudo cp deploy/job-hunt.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now job-hunt
-
-sudo cp deploy/nginx.conf /etc/nginx/conf.d/job-hunt.conf
-sudo nginx -t && sudo systemctl reload nginx
+git pull && uv sync
+systemctl restart job-hunt
+journalctl -u job-hunt -f     # watch the boot logs, Ctrl-C to exit
 ```
 
-TLS comes from Let's Encrypt via certbot's nginx plugin — it issues the cert
-and adds the `listen 443 ssl` lines to the `lab.modest.id` server block (run
-after the nginx config above is in place; port 80 must be reachable for the
-HTTP challenge):
+`.env` is not in git, so pulls never overwrite it — restart the service after
+editing it. SQLite (`data/app.db`) persists across restarts; include it in
+server backups.
+
+### CI/CD
+
+Two GitHub Actions workflows live in `.github/workflows/`:
+
+```mermaid
+flowchart LR
+    A[push / PR] --> B[ci.yml]
+    B --> B1["black + isort"]
+    B --> B2["compileall + node --check"]
+    B --> B3["boot smoke: import app"]
+    C[push to main] --> D[deploy.yml]
+    D --> D1["SSH to server"]
+    D1 --> D2["git reset --hard origin/main"]
+    D2 --> D3["backup data/app.db + uv sync"]
+    D3 --> D4["systemctl restart job-hunt"]
+    D4 --> D5{"GET /api/health ok?<br/>+ commit SHA matches?"}
+    D5 -- yes --> E[done]
+    D5 -- no --> F["rollback: reset --hard PREV<br/>uv sync + restart<br/>re-check /api/health"]
+```
+
+- **`ci.yml`** — runs on every push and PR: `uv sync --locked`, `black --check`,
+  `isort --check-only`, `compileall`, `node --check` on `static/*.js`,
+  `uv lock --check`, and a boot smoke test.
+- **`deploy.yml`** — runs on every push to `main` (and manually via
+  *Actions → deploy → Run workflow*): SSHs to the server as root, fast-forwards
+  to `origin/main`, backs up `data/app.db`, `uv sync`, restarts `job-hunt`,
+  then verifies `GET /api/health` (retrying while the app boots) and that the
+  reported `commit` matches the deployed SHA. **Any failure rolls back** to the
+  previous commit, restarts, and re-checks the health endpoint before failing
+  the run.
+- **`GET /api/health`** — unauthenticated endpoint returning
+  `{"status": "ok", "commit": "<short-sha>"}`; 503 if SQLite is unreachable.
+  Also useful for uptime monitors. `APP_COMMIT` overrides the SHA detection.
+
+Required repo secrets (*Settings → Secrets and variables → Actions*):
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_HOST` | Server IP or hostname |
+| `DEPLOY_SSH_KEY` | Private key whose public half is in `/root/.ssh/authorized_keys` |
 
 ```bash
-apt update && apt install -y certbot python3-certbot-nginx  # if not installed
-certbot --nginx -d lab.modest.id
-certbot renew --dry-run   # verify auto-renewal works
+# generate the deploy keypair locally, then authorize it on the server
+ssh-keygen -t ed25519 -f ~/.ssh/job-hunt-deploy
+ssh-copy-id -i ~/.ssh/job-hunt-deploy.pub root@<server>
 ```
 
-For manual wiring instead, use `certbot certonly --nginx -d lab.modest.id` and
-point `ssl_certificate`/`ssl_certificate_key` at
-`/etc/letsencrypt/live/lab.modest.id/`.
+The server's git remote needs read access to the repo — for a private repo add
+a **Deploy Key** (read-only) under repo *Settings → Deploy keys*, and confirm
+`cd /root/langchain-project && git fetch` works on the server.
 
-Production `.env` additions:
+
+### Rollback
 
 ```bash
-PUBLIC_BASE_URL=https://lab.modest.id/job-hunt
+cd /root/langchain-project
+git log --oneline -5          # find the last good commit
+git checkout <commit>
+uv sync && systemctl restart job-hunt
+# when fixed, return to latest: git checkout main && uv sync && systemctl restart job-hunt
 ```
-
-Adjust `WorkingDirectory` and the `uv` path in `deploy/job-hunt.service` if the
-app lives elsewhere (`which uv`); the unit runs uvicorn on `127.0.0.1:9001`.
-After the service is up, point Telegram at the new host:
-
-```bash
-uv run python telegram_setup.py set \
-  --url https://lab.modest.id/job-hunt/api/telegram/webhook
-```
-
-Redeploys are `git pull && uv sync && sudo systemctl restart job-hunt`. SQLite
-(`data/app.db`) persists across restarts — include it in server backups.
 
 ## How It Works
 
-```
-User query ──► create_agent(llm, tools=[TavilySearch], response_format=AgentResponse)
-                  │
-                  ├─► LLM decides to call tavily_search(query, include_domains=[site])
-                  ├─► Tavily returns real search results
-                  └─► LLM emits an AgentResponse tool call (answer + jobs + sources)
+```mermaid
+flowchart TD
+    Q["User query<br/>(web / CLI / Telegram)"] --> A["create_agent(llm,<br/>tools=[TavilySearch],<br/>response_format=AgentResponse)"]
+    A -->|"LLM calls tool"| T["tavily_search(query,<br/>include_domains=[site],<br/>include_raw_content)"]
+    T --> R["Real search results<br/>+ page content"]
+    R --> S["LLM emits AgentResponse<br/>answer + jobs + sources"]
+    S --> O["Validated Pydantic output"]
 ```
 
 - `tools=[TavilySearch(max_results=count*2, include_domains=[site], include_raw_content="markdown")]` — built per request so the site/count options apply; raw page content lets the agent detect postings that are no longer accepting applications and skip them

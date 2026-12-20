@@ -312,9 +312,7 @@ def initialize_schema(connection: sqlite3.Connection):
         row["name"] for row in connection.execute("PRAGMA table_info(match_reports)")
     }
     if "feedback" not in match_columns:
-        connection.execute(
-            "ALTER TABLE match_reports ADD COLUMN feedback TEXT"
-        )
+        connection.execute("ALTER TABLE match_reports ADD COLUMN feedback TEXT")
 
     auth_account_columns = {
         row["name"] for row in connection.execute("PRAGMA table_info(auth_accounts)")
@@ -1246,16 +1244,14 @@ def validate_invite_code(code: str) -> dict:
 
 def list_members() -> list[dict]:
     with session() as connection:
-        rows = connection.execute(
-            """
+        rows = connection.execute("""
             SELECT
                 users.id, users.email, users.display_name, users.role,
                 users.membership_status, users.created_at
             FROM users
             ORDER BY users.created_at DESC, users.id DESC
             LIMIT 500
-            """
-        ).fetchall()
+            """).fetchall()
     return [dict(row) for row in rows]
 
 
