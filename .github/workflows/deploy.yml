@@ -56,6 +56,6 @@ jobs:
             curl -fsS http://127.0.0.1:9001/api/health \
               | grep -q "$(git rev-parse --short HEAD)" || rollback
 
-            curl -fsSI http://127.0.0.1:9001/login >/dev/null || rollback
+            curl -fsS -o /dev/null http://127.0.0.1:9001/login || rollback
 
             echo "Deploy healthy: $(curl -fsS http://127.0.0.1:9001/api/health)"
