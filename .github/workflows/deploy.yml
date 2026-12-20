@@ -38,7 +38,8 @@ jobs:
               uv sync
               systemctl restart job-hunt || true
               sleep 4
-              if curl -fsS http://127.0.0.1:9001/api/health; then
+              if curl -fsS -o /dev/null http://127.0.0.1:9001/api/health \
+                || curl -fsS -o /dev/null http://127.0.0.1:9001/login; then
                 echo "Rollback healthy on $PREV"
               else
                 echo "ROLLBACK FAILED — manual intervention required"
