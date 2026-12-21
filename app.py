@@ -7,6 +7,7 @@ import subprocess
 import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import (
@@ -14,6 +15,7 @@ from fastapi import (
     FastAPI,
     File,
     HTTPException,
+    Query,
     Request,
     UploadFile,
 )
@@ -81,6 +83,7 @@ from telegram_webhook import followup_reminder_loop
 from telegram_webhook import router as telegram_router
 
 BASE_DIR = Path(__file__).resolve().parent
+PAGES_DIR = BASE_DIR / "public"
 SESSION_COOKIE_NAME = "ai_job_search_session"
 CSRF_COOKIE_NAME = "ai_job_search_csrf"
 
@@ -319,6 +322,12 @@ def page_session(request: Request) -> dict:
     return session_user
 
 
+WebSessionUser = Annotated[dict, Depends(web_session)]
+CsrfSessionUser = Annotated[dict, Depends(csrf_web_session)]
+PageSessionUser = Annotated[dict, Depends(page_session)]
+AdminSessionUser = Annotated[dict, Depends(admin_web_session)]
+
+
 def _env_int(name: str, default: int) -> int:
     try:
         return int(os.getenv(name, "").strip() or default)
@@ -382,7 +391,7 @@ def health_check():
 
 @app.get("/login")
 def login_page():
-    return FileResponse(BASE_DIR / "login.html")
+    return FileResponse(PAGES_DIR / "login.html")
 
 
 @app.get("/api/auth/providers")
@@ -449,7 +458,7 @@ def password_login_route(
 
 
 @app.get("/api/auth/me")
-def auth_me(request: Request, user: dict = Depends(web_session)):
+def auth_me(request: Request, user: WebSessionUser):
     csrf_token = request.cookies.get(CSRF_COOKIE_NAME, "")
     payload = {
         "id": user["id"],
@@ -481,7 +490,7 @@ def auth_me(request: Request, user: dict = Depends(web_session)):
 
 
 @app.post("/api/auth/logout")
-def logout(request: Request, user: dict = Depends(csrf_web_session)):
+def logout(request: Request, user: CsrfSessionUser):
     revoke_web_session(request.cookies.get(SESSION_COOKIE_NAME, ""))
     response = JSONResponse({"ok": True})
     clear_auth_cookies(response, request)
@@ -489,30 +498,30 @@ def logout(request: Request, user: dict = Depends(csrf_web_session)):
 
 
 @app.get("/")
-def index(user: dict = Depends(page_session)):
-    return FileResponse(BASE_DIR / "index.html")
+def index(user: PageSessionUser):
+    return FileResponse(PAGES_DIR / "index.html")
 
 
 @app.get("/dashboard")
-def dashboard(user: dict = Depends(page_session)):
-    return FileResponse(BASE_DIR / "dashboard.html")
+def dashboard(user: PageSessionUser):
+    return FileResponse(PAGES_DIR / "dashboard.html")
 
 
 @app.get("/admin")
-def admin_page(request: Request, user: dict = Depends(page_session)):
+def admin_page(request: Request, user: PageSessionUser):
     if user.get("role") != "admin":
         raise HTTPException(
             status_code=303,
             detail="Admin access required",
             headers={"Location": f"{app_root_path(request)}/dashboard"},
         )
-    return FileResponse(BASE_DIR / "admin.html")
+    return FileResponse(PAGES_DIR / "admin.html")
 
 
 @app.post("/api/search")
 def search(
     req: SearchRequest,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     rate_limit(user["id"], "search")
     try:
@@ -528,14 +537,14 @@ def search(
 
 
 @app.get("/api/account/integrations")
-def integrations(user: dict = Depends(web_session)):
+def integrations(user: WebSessionUser):
     return account_integrations(user["id"])
 
 
 @app.post("/api/account/telegram/link-code")
 def telegram_link_code(
     request: Request,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     code, expires_at = create_telegram_link_code(user["id"])
     bot_username = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
@@ -550,13 +559,13 @@ def telegram_link_code(
 
 
 @app.post("/api/account/telegram/disconnect")
-def telegram_disconnect(user: dict = Depends(csrf_web_session)):
+def telegram_disconnect(user: CsrfSessionUser):
     disconnect_telegram(user["id"])
     return account_integrations(user["id"])
 
 
 @app.get("/api/crm/me")
-def crm_me(user: dict = Depends(web_session)):
+def crm_me(user: WebSessionUser):
     return {
         "id": user["id"],
         "telegram_user_id": user["telegram_user_id"],
@@ -569,22 +578,22 @@ def crm_me(user: dict = Depends(web_session)):
 
 
 @app.get("/api/crm/filters")
-def crm_filters(user: dict = Depends(web_session)):
+def crm_filters(user: WebSessionUser):
     return application_filter_options(user["id"])
 
 
 @app.get("/api/crm/analytics")
-def crm_application_analytics(user: dict = Depends(web_session)):
+def crm_application_analytics(user: WebSessionUser):
     return crm_analytics(user["id"])
 
 
 @app.get("/api/crm/applications")
 def crm_applications(
-    status: str = "",
-    company: str = "",
-    site: str = "",
-    limit: int = 50,
-    user: dict = Depends(web_session),
+    user: WebSessionUser,
+    status: Annotated[str, Query(max_length=50)] = "",
+    company: Annotated[str, Query(max_length=100)] = "",
+    site: Annotated[str, Query(max_length=100)] = "",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ):
     try:
         return {
@@ -604,7 +613,7 @@ def crm_applications(
 @app.post("/api/crm/applications")
 def crm_create_application(
     request: JobSaveRequest,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     try:
         application, created = save_job_for_user(
@@ -623,7 +632,7 @@ def crm_create_application(
 @app.get("/api/crm/applications/{application_id}")
 def crm_application(
     application_id: int,
-    user: dict = Depends(web_session),
+    user: WebSessionUser,
 ):
     try:
         return application_detail(user["id"], application_id)
@@ -634,7 +643,7 @@ def crm_application(
 @app.delete("/api/crm/applications/{application_id}")
 def crm_delete_application(
     application_id: int,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     try:
         delete_application(user["id"], application_id)
@@ -647,7 +656,7 @@ def crm_delete_application(
 def crm_application_status(
     application_id: int,
     request: StatusUpdateRequest,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     try:
         application, old_status, new_status, changed = change_application_status(
@@ -683,7 +692,7 @@ def crm_application_status(
 def crm_application_note(
     application_id: int,
     request: NoteRequest,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     try:
         return add_application_note(user["id"], application_id, request.note)
@@ -694,7 +703,7 @@ def crm_application_note(
 @app.get("/api/crm/applications/{application_id}/evaluation")
 def crm_application_evaluation(
     application_id: int,
-    user: dict = Depends(web_session),
+    user: WebSessionUser,
 ):
     try:
         return {"evaluation": evaluation_for_application(user["id"], application_id)}
@@ -706,7 +715,7 @@ def crm_application_evaluation(
 def crm_application_followup(
     application_id: int,
     request: FollowUpRequest,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     try:
         follow_up, created = create_follow_up(
@@ -722,14 +731,14 @@ def crm_application_followup(
 
 
 @app.get("/api/crm/evaluations")
-def crm_evaluations(user: dict = Depends(web_session)):
+def crm_evaluations(user: WebSessionUser):
     return {"evaluations": list_evaluations(user["id"])}
 
 
 @app.get("/api/crm/followups")
 def crm_followups(
-    status: str = "pending",
-    user: dict = Depends(web_session),
+    user: WebSessionUser,
+    status: Annotated[str, Query(max_length=20)] = "pending",
 ):
     status_filter = "" if status.lower() == "all" else status
     return {
@@ -744,7 +753,7 @@ def crm_followups(
 @app.post("/api/crm/followups/{follow_up_id}/done")
 def crm_followup_done(
     follow_up_id: int,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     try:
         return complete_follow_up(user["id"], follow_up_id)
@@ -767,14 +776,14 @@ def profile_payload(profile_row: dict | None) -> dict:
 
 
 @app.get("/api/profile")
-def profile_get(user: dict = Depends(web_session)):
+def profile_get(user: WebSessionUser):
     return profile_payload(get_profile(user["id"]))
 
 
 @app.post("/api/profile/parse")
 def profile_parse(
     request: ProfileParseRequest,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     rate_limit(user["id"], "parse")
     try:
@@ -789,19 +798,19 @@ def profile_parse(
 
 @app.post("/api/profile/parse-upload")
 async def profile_parse_upload(
-    file: UploadFile = File(...),
-    user: dict = Depends(csrf_web_session),
+    file: Annotated[UploadFile, File()],
+    user: CsrfSessionUser,
 ):
     rate_limit(user["id"], "parse")
     content = await file.read()
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 5 MB).")
     try:
-        cv_text = extract_cv_text(file.filename or "", content)
+        cv_text = await asyncio.to_thread(extract_cv_text, file.filename or "", content)
     except CRMError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
-        parsed = parse_cv_to_profile(cv_text)
+        parsed = await asyncio.to_thread(parse_cv_to_profile, cv_text)
     except Exception as exc:
         logger.exception("CV parse failed")
         raise HTTPException(
@@ -815,7 +824,7 @@ async def profile_parse_upload(
 
 
 @app.post("/api/profile/reparse")
-def profile_reparse(user: dict = Depends(csrf_web_session)):
+def profile_reparse(user: CsrfSessionUser):
     rate_limit(user["id"], "parse")
     profile_row = get_profile(user["id"])
     if profile_row is None or not profile_row["cv_text"]:
@@ -833,7 +842,7 @@ def profile_reparse(user: dict = Depends(csrf_web_session)):
 @app.put("/api/profile")
 def profile_save(
     request: ProfileSaveRequest,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     try:
         profile = UserProfile.model_validate(request.profile)
@@ -847,7 +856,7 @@ def profile_save(
 
 
 @app.get("/api/match/scores")
-def match_score_map(user: dict = Depends(web_session)):
+def match_score_map(user: WebSessionUser):
     profile_row = get_profile(user["id"])
     if profile_row is None:
         return {"scores": {}, "profile_version": 0}
@@ -860,7 +869,7 @@ def match_score_map(user: dict = Depends(web_session)):
 @app.post("/api/match/posting")
 def match_posting(
     request: MatchPostingRequest,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     rate_limit(user["id"], "match")
     try:
@@ -888,7 +897,7 @@ def match_posting(
 @app.get("/api/crm/applications/{application_id}/match")
 def application_match_get(
     application_id: int,
-    user: dict = Depends(web_session),
+    user: WebSessionUser,
 ):
     try:
         application = get_application(user["id"], application_id)
@@ -905,7 +914,7 @@ def application_match_get(
 @app.post("/api/crm/applications/{application_id}/match")
 def application_match_compute(
     application_id: int,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     rate_limit(user["id"], "match")
     try:
@@ -924,7 +933,7 @@ def application_match_compute(
 def match_feedback(
     job_posting_id: int,
     request: MatchFeedbackRequest,
-    user: dict = Depends(csrf_web_session),
+    user: CsrfSessionUser,
 ):
     profile_row = get_profile(user["id"])
     if profile_row is None:
@@ -943,7 +952,7 @@ def match_feedback(
 
 @app.get("/user-guide")
 def user_guide_page():
-    return FileResponse(BASE_DIR / "user-guide.html")
+    return FileResponse(PAGES_DIR / "user-guide.html")
 
 
 @app.get("/admin-guide")
@@ -955,7 +964,7 @@ def admin_guide_page(request: Request):
 
 
 @app.get("/api/admin/members")
-def admin_members(user: dict = Depends(admin_web_session)):
+def admin_members(user: AdminSessionUser):
     return {"members": list_members()}
 
 
@@ -963,7 +972,7 @@ def admin_members(user: dict = Depends(admin_web_session)):
 def admin_member_status(
     member_id: int,
     request: MemberStatusRequest,
-    user: dict = Depends(admin_web_session),
+    user: AdminSessionUser,
 ):
     if member_id == user["id"]:
         raise HTTPException(
@@ -977,14 +986,14 @@ def admin_member_status(
 
 
 @app.get("/api/admin/invites")
-def admin_invites(user: dict = Depends(admin_web_session)):
+def admin_invites(user: AdminSessionUser):
     return {"invites": list_invite_codes()}
 
 
 @app.post("/api/admin/invites")
 def admin_invite_create(
     request: InviteCreateRequest,
-    user: dict = Depends(admin_web_session),
+    user: AdminSessionUser,
 ):
     invite = create_invite_code(
         user["id"],
@@ -996,7 +1005,7 @@ def admin_invite_create(
 
 
 @app.post("/api/admin/invites/{invite_id}/revoke")
-def admin_invite_revoke(invite_id: int, user: dict = Depends(admin_web_session)):
+def admin_invite_revoke(invite_id: int, user: AdminSessionUser):
     try:
         invite = revoke_invite_code(invite_id)
     except CRMError as exc:

@@ -1,92 +1,84 @@
-const App = (() => {
+"use strict";
+const App = /* @__PURE__ */ (() => {
   let csrfToken = "";
   let basePath = "";
-
   function setBasePath(path) {
     basePath = path.replace(/\/+$/, "");
   }
-
   function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>'"]/g, (character) => ({
+    const map = {
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
       "'": "&#39;",
-      '"': "&quot;",
-    })[character]);
+      '"': "&quot;"
+    };
+    return String(value ?? "").replace(/[&<>'"]/g, (character) => map[character]);
   }
-
   function label(value) {
     return String(value || "").replaceAll("_", " ");
   }
-
   function formatDate(value) {
-    if (!value) return "—";
+    if (!value) return "\u2014";
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return value;
-    return parsed.toLocaleDateString(undefined, {
+    return parsed.toLocaleDateString(void 0, {
       month: "short",
       day: "numeric",
-      year: "numeric",
+      year: "numeric"
     });
   }
-
   function formatDateTime(value) {
-    if (!value) return "—";
+    if (!value) return "\u2014";
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return value;
-    return parsed.toLocaleString(undefined, {
+    return parsed.toLocaleString(void 0, {
       month: "short",
       day: "numeric",
       hour: "numeric",
-      minute: "2-digit",
+      minute: "2-digit"
     });
   }
-
   function timeAgo(value) {
     if (!value) return "";
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return "";
-    const seconds = Math.max(0, (Date.now() - parsed.getTime()) / 1000);
+    const seconds = Math.max(0, (Date.now() - parsed.getTime()) / 1e3);
     const units = [
-      [31536000, "y"],
-      [2592000, "mo"],
+      [31536e3, "y"],
+      [2592e3, "mo"],
       [604800, "w"],
       [86400, "d"],
       [3600, "h"],
-      [60, "m"],
+      [60, "m"]
     ];
     for (const [size, suffix] of units) {
       if (seconds >= size) return `${Math.floor(seconds / size)}${suffix} ago`;
     }
     return "just now";
   }
-
   function daysUntil(value) {
     if (!value) return null;
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return null;
-    const days = Math.ceil((parsed.getTime() - Date.now()) / 86400000);
+    const days = Math.ceil((parsed.getTime() - Date.now()) / 864e5);
     if (days < 0) return `${-days}d overdue`;
     if (days === 0) return "due today";
     if (days === 1) return "tomorrow";
     return `in ${days}d`;
   }
-
   async function api(path, options = {}) {
     const method = options.method || "GET";
     const headers = {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
+      ...options.body ? { "Content-Type": "application/json" } : {},
+      ...options.headers || {}
     };
     if (method !== "GET") headers["X-CSRF-Token"] = csrfToken;
-
     const response = await fetch(`${basePath}${path}`, {
       ...options,
       credentials: "same-origin",
-      headers,
+      headers
     });
-
     if (response.status === 401) {
       window.location.href = `${basePath}/login`;
       throw new Error("Login required");
@@ -98,20 +90,20 @@ const App = (() => {
         detail = body.detail || detail;
       } catch {
         try {
-          detail = (await response.text()) || detail;
-        } catch { /* keep default */ }
+          detail = await response.text() || detail;
+        } catch {
+        }
       }
       throw new Error(detail);
     }
     return response.json();
   }
-
   async function apiUpload(path, formData) {
     const response = await fetch(`${basePath}${path}`, {
       method: "POST",
       credentials: "same-origin",
       headers: { "X-CSRF-Token": csrfToken },
-      body: formData,
+      body: formData
     });
     if (response.status === 401) {
       window.location.href = `${basePath}/login`;
@@ -121,18 +113,17 @@ const App = (() => {
       let detail = `Request failed with ${response.status}`;
       try {
         detail = (await response.json()).detail || detail;
-      } catch { /* keep default */ }
+      } catch {
+      }
       throw new Error(detail);
     }
     return response.json();
   }
-
   async function requireAuth() {
     const me = await api("/api/auth/me");
     csrfToken = me.csrf_token;
     return me;
   }
-
   async function logout() {
     try {
       await api("/api/auth/logout", { method: "POST", body: "{}" });
@@ -140,20 +131,18 @@ const App = (() => {
       window.location.href = `${basePath}/login`;
     }
   }
-
   function toast(message, type = "info") {
     let container = document.getElementById("toasts");
     if (!container) {
       container = document.createElement("div");
       container.id = "toasts";
-      container.className =
-        "fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-[min(92vw,360px)]";
+      container.className = "fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-[min(92vw,360px)]";
       document.body.appendChild(container);
     }
     const colors = {
       success: "border-success/40 text-success",
       error: "border-destructive/50 text-destructive",
-      info: "border-border text-foreground",
+      info: "border-border text-foreground"
     };
     const icons = { success: "check", error: "alert", info: "bell" };
     const el = document.createElement("div");
@@ -165,9 +154,8 @@ const App = (() => {
       el.style.opacity = "0";
       el.style.transform = "translateY(4px)";
       setTimeout(() => el.remove(), 260);
-    }, 4000);
+    }, 4e3);
   }
-
   const ICONS = {
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     dashboard: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
@@ -208,14 +196,14 @@ const App = (() => {
     ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
     copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
-    trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+    eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+    "eye-off": '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>'
   };
-
   function icon(name, className = "w-4 h-4") {
     const path = ICONS[name] || "";
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}">${path}</svg>`;
   }
-
   const STATUS_ORDER = [
     "saved",
     "evaluated",
@@ -226,9 +214,8 @@ const App = (() => {
     "offer",
     "rejected",
     "withdrawn",
-    "archived",
+    "archived"
   ];
-
   const STATUS_STYLES = {
     saved: "border-slate-400/40 text-slate-500 dark:text-slate-400",
     evaluated: "border-violet-400/40 text-violet-600 dark:text-violet-400",
@@ -239,9 +226,8 @@ const App = (() => {
     offer: "border-emerald-400/40 text-emerald-600 dark:text-emerald-400",
     rejected: "border-red-400/40 text-red-600 dark:text-red-400",
     withdrawn: "border-zinc-400/40 text-zinc-500 dark:text-zinc-400",
-    archived: "border-stone-400/40 text-stone-500 dark:text-stone-400",
+    archived: "border-stone-400/40 text-stone-500 dark:text-stone-400"
   };
-
   const STATUS_DOTS = {
     saved: "bg-slate-400",
     evaluated: "bg-violet-400",
@@ -252,64 +238,54 @@ const App = (() => {
     offer: "bg-emerald-400",
     rejected: "bg-red-400",
     withdrawn: "bg-zinc-400",
-    archived: "bg-stone-400",
+    archived: "bg-stone-400"
   };
-
   function statusBadge(status) {
     const style = STATUS_STYLES[status] || STATUS_STYLES.saved;
     return `<span class="badge ${style}">${escapeHtml(label(status))}</span>`;
   }
-
   function statusDot(status) {
     return `<span class="inline-block h-2 w-2 rounded-full ${STATUS_DOTS[status] || STATUS_DOTS.saved}"></span>`;
   }
-
   const VERDICT_LABELS = {
     strong: "Strong match",
     worth_applying: "Worth applying",
     stretch: "Stretch",
-    skip: "Skip",
+    skip: "Skip"
   };
-
   function matchStyle(score) {
     if (score >= 75) return "border-emerald-400/50 text-emerald-600 dark:text-emerald-400";
     if (score >= 55) return "border-sky-400/50 text-sky-600 dark:text-sky-400";
     if (score >= 35) return "border-amber-400/50 text-amber-600 dark:text-amber-400";
     return "border-border text-muted-foreground";
   }
-
   function matchBadge(score, stale = false) {
-    if (score === null || score === undefined) return "";
-    return `<span class="badge ${matchStyle(score)}" title="Profile match score${stale ? " — profile changed since scoring" : ""}">${icon("gauge", "w-3 h-3")}${escapeHtml(score)}${stale ? " ·stale" : ""}</span>`;
+    if (score === null || score === void 0) return "";
+    return `<span class="badge ${matchStyle(score)}" title="Profile match score${stale ? " \u2014 profile changed since scoring" : ""}">${icon("gauge", "w-3 h-3")}${escapeHtml(score)}${stale ? " \xB7stale" : ""}</span>`;
   }
-
   function verdictBadge(verdict) {
     const styles = {
       strong: "border-emerald-400/50 text-emerald-600 dark:text-emerald-400",
       worth_applying: "border-sky-400/50 text-sky-600 dark:text-sky-400",
       stretch: "border-amber-400/50 text-amber-600 dark:text-amber-400",
-      skip: "border-red-400/50 text-red-500 dark:text-red-400",
+      skip: "border-red-400/50 text-red-500 dark:text-red-400"
     };
     return `<span class="badge ${styles[verdict] || "border-border text-muted-foreground"}">${escapeHtml(VERDICT_LABELS[verdict] || label(verdict) || "Unknown")}</span>`;
   }
-
   function initTheme() {
     const theme = localStorage.getItem("ajs-theme") || "dark";
     document.documentElement.classList.toggle("dark", theme !== "light");
     return theme;
   }
-
   function toggleTheme() {
     const isDark = !document.documentElement.classList.contains("dark");
     document.documentElement.classList.toggle("dark", isDark);
     localStorage.setItem("ajs-theme", isDark ? "dark" : "light");
     return isDark;
   }
-
   function spinner(className = "w-4 h-4") {
     return `<svg class="animate-spin ${className}" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"/></svg>`;
   }
-
   return {
     setBasePath,
     api,
@@ -334,6 +310,6 @@ const App = (() => {
     toggleTheme,
     STATUS_ORDER,
     STATUS_STYLES,
-    STATUS_DOTS,
+    STATUS_DOTS
   };
 })();

@@ -36,6 +36,13 @@ jobs:
           crm_service.py evaluation_service.py main.py match_service.py
           telegram_setup.py telegram_webhook.py
 
+      - name: Frontend build (TS + CSS) matches committed output
+        run: |
+          npm ci
+          npm run build:js
+          npm run build:css
+          git diff --exit-code static/
+
       - name: JavaScript syntax
         run: for f in static/*.js; do node --check "$f"; done
 
