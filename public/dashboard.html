@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="id" class="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Tracker — Job Hunt</title>
 <script>document.documentElement.classList.toggle("dark",(localStorage.getItem("ajs-theme")||"dark")!=="light")</script>
+<script>var l=localStorage.getItem("ajs-lang")||"id";document.documentElement.dataset.lang=l;document.documentElement.lang=l</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -29,25 +30,26 @@
   <div class="flex min-w-0 flex-1 flex-col">
     <!-- Top bar -->
     <header class="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-      <div class="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
+      <div class="mx-auto flex h-14 w-full max-w-[1240px] items-center justify-between gap-3 px-6">
         <div class="flex items-center gap-3 min-w-0">
           <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary lg:hidden" id="brandIconMobile"></span>
           <h1 id="pageTitle" class="truncate text-base font-semibold sm:text-lg">Overview</h1>
         </div>
         <div class="flex items-center gap-2">
-          <button id="refreshButton" class="btn-secondary btn-sm" title="Refresh"></button>
+          <button id="refreshButton" class="btn-secondary btn-sm" title="Segarin" data-i18n-title="common.refresh"></button>
           <button id="addJobButton" class="btn btn-sm"></button>
-          <button id="themeToggle" class="btn-ghost p-2!" title="Toggle theme"></button>
+          <span id="langToggle"></span>
+          <button id="themeToggle" class="btn-ghost p-2!" title="Ganti warna tema" data-i18n-title="common.toggleTheme"></button>
           <span id="userIdentity" class="hidden md:block max-w-[160px] truncate px-2 text-xs text-muted-foreground"></span>
           <a id="adminLink" href="#" class="hidden items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition"></a>
-          <button id="logoutButton" class="btn-ghost p-2!" title="Log out"></button>
+          <button id="logoutButton" class="btn-ghost p-2!" title="Keluar" data-i18n-title="common.logOut"></button>
         </div>
       </div>
       <!-- Mobile section nav -->
       <nav id="mobileNav" class="flex gap-1 overflow-x-auto px-3 pb-2 text-sm lg:hidden"></nav>
     </header>
 
-    <main class="p-4 sm:p-6">
+    <main class="mx-auto w-full max-w-[1240px] px-6 py-4 sm:py-6">
       <p id="statusMessage" class="mb-4 hidden rounded-lg border px-3 py-2.5 text-sm"></p>
 
       <!-- Overview -->
@@ -55,18 +57,18 @@
         <div id="statCards" class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"></div>
         <div class="grid gap-4 xl:grid-cols-3">
           <div class="card p-5 xl:col-span-2">
-            <h2 class="mb-4 text-sm font-semibold">Best-performing job sites</h2>
+            <h2 class="mb-4 text-sm font-semibold" data-i18n="d.sites.title">Situs loker yang paling gacor</h2>
             <div id="analyticsSites"></div>
           </div>
           <div class="card p-5">
-            <h2 class="mb-4 text-sm font-semibold">Rejection patterns</h2>
+            <h2 class="mb-4 text-sm font-semibold" data-i18n="d.reject.title">Pola penolakan</h2>
             <div id="analyticsRejections"></div>
           </div>
         </div>
         <div class="card p-5">
           <div class="mb-3 flex items-center justify-between">
-            <h2 class="text-sm font-semibold">Upcoming reminders</h2>
-            <button class="btn-ghost btn-sm" data-nav="reminders">View all</button>
+            <h2 class="text-sm font-semibold" data-i18n="d.remind.title">Pengingat selanjutnya</h2>
+            <button class="btn-ghost btn-sm" data-nav="reminders" data-i18n="d.remind.viewAll">Lihat semua</button>
           </div>
           <div id="upcomingReminders"></div>
         </div>
@@ -75,7 +77,7 @@
       <!-- Pipeline -->
       <section id="section-pipeline" class="hidden space-y-3">
         <div class="flex items-center justify-between gap-3">
-          <p class="text-xs text-muted-foreground">Drag cards between columns to change status.</p>
+          <p class="text-xs text-muted-foreground" data-i18n="d.board.hint">Geser kartunya antar kolom buat ganti status.</p>
           <button id="scoreAllButton" class="btn-secondary btn-sm"></button>
         </div>
         <div id="board" class="flex gap-3 overflow-x-auto pb-4"></div>
@@ -86,18 +88,18 @@
         <form id="filters" class="card flex flex-wrap items-end gap-3 p-4">
           <div class="w-40">
             <label class="label" for="filter-status">Status</label>
-            <select name="status" id="filter-status" class="input"><option value="">All statuses</option></select>
+            <select name="status" id="filter-status" class="input"><option value="" data-i18n="d.filters.allStatuses">Semua status</option></select>
           </div>
           <div class="w-44">
-            <label class="label">Company</label>
-            <input name="company" list="company-options" placeholder="Any company" class="input">
+            <label class="label" data-i18n="d.filters.company">Perusahaan</label>
+            <input name="company" list="company-options" placeholder="Semua perusahaan" class="input" data-i18n-ph="d.filters.companyPh">
           </div>
           <div class="w-44">
-            <label class="label">Site</label>
-            <input name="site" list="site-options" placeholder="Any site" class="input">
+            <label class="label" data-i18n="d.filters.site">Situs</label>
+            <input name="site" list="site-options" placeholder="Semua situs" class="input" data-i18n-ph="d.filters.sitePh">
           </div>
-          <button type="submit" class="btn">Apply</button>
-          <button type="button" id="resetFilters" class="btn-secondary">Reset</button>
+          <button type="submit" class="btn" data-i18n="common.apply">Pasang</button>
+          <button type="button" id="resetFilters" class="btn-secondary" data-i18n="common.reset">Ulang dari awal</button>
         </form>
         <datalist id="company-options"></datalist>
         <datalist id="site-options"></datalist>
@@ -147,7 +149,7 @@
 <div id="drawerBackdrop" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-sm"></div>
 <aside id="drawer" class="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl translate-x-full flex-col border-l bg-card shadow-2xl transition-transform duration-200">
   <div class="flex h-14 shrink-0 items-center justify-between border-b px-5">
-    <h2 id="drawerTitle" class="truncate font-semibold">Application</h2>
+    <h2 id="drawerTitle" class="truncate font-semibold" data-i18n="label.application">Lamaran</h2>
     <button id="drawerClose" class="btn-ghost p-2!"></button>
   </div>
   <div id="drawerContent" class="flex-1 overflow-y-auto p-5"></div>
@@ -157,7 +159,7 @@
 <div id="addJobModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
   <div class="card w-full max-w-lg p-5 shadow-2xl">
     <div class="mb-4 flex items-center justify-between">
-      <h2 class="font-semibold">Add job manually</h2>
+      <h2 class="font-semibold" data-i18n="d.modal.addJob">Tambah loker manual</h2>
       <button class="btn-ghost p-2!" data-close-modal></button>
     </div>
     <form id="addJobForm" class="space-y-3">
@@ -167,31 +169,32 @@
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="label">Title</label>
+          <label class="label" data-i18n="d.modal.title">Posisi</label>
           <input name="title" class="input">
         </div>
         <div>
-          <label class="label">Company</label>
+          <label class="label" data-i18n="d.modal.company">Perusahaan</label>
           <input name="company" class="input">
         </div>
       </div>
       <div>
-        <label class="label">Location</label>
+        <label class="label" data-i18n="d.modal.location">Lokasi</label>
         <input name="location" class="input">
       </div>
       <div>
-        <label class="label">Requirements</label>
+        <label class="label" data-i18n="d.modal.requirements">Syarat-syarat</label>
         <textarea name="requirements" rows="3" class="input"></textarea>
       </div>
       <div class="flex justify-end gap-2 pt-1">
-        <button type="button" class="btn-secondary" data-close-modal>Cancel</button>
-        <button type="submit" class="btn">Add job</button>
+        <button type="button" class="btn-secondary" data-close-modal data-i18n="common.cancel">Gak jadi</button>
+        <button type="submit" class="btn" data-i18n="d.addJob">Tambah loker</button>
       </div>
     </form>
   </div>
 </div>
 
 <script src="static/app.js"></script>
+<script src="static/i18n.js"></script>
 <script src="static/dashboard.js"></script>
 </body>
 </html>

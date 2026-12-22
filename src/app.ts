@@ -6,6 +6,83 @@ const App: AppApi = (() => {
     basePath = path.replace(/\/+$/, "");
   }
 
+  // ---- i18n ----
+  type Lang = "id" | "en";
+  type Dict = Record<string, { id: string; en: string }>;
+
+  let currentLang: Lang =
+    (document.documentElement.dataset.lang as Lang) ||
+    (localStorage.getItem("ajs-lang") === "en" ? "en" : "id");
+
+  const STRINGS: Dict = {};
+
+  const langListeners: (() => void)[] = [];
+
+  function t(key: string) {
+    return STRINGS[key]?.[currentLang] ?? STRINGS[key]?.en ?? key;
+  }
+
+  function addStrings(dict: Dict) {
+    Object.assign(STRINGS, dict);
+  }
+
+  function lang() {
+    return currentLang;
+  }
+
+  function onLangChange(fn: () => void) {
+    langListeners.push(fn);
+  }
+
+  function applyLanguage(next: string) {
+    currentLang = next === "en" ? "en" : "id";
+    localStorage.setItem("ajs-lang", currentLang);
+    document.documentElement.dataset.lang = currentLang;
+    document.documentElement.lang = currentLang;
+    document.querySelectorAll("[data-lang-btn]").forEach((node) => {
+      const el = node as HTMLElement;
+      const active = el.dataset.langBtn === currentLang;
+      el.classList.toggle("bg-card", active);
+      el.classList.toggle("text-foreground", active);
+      el.classList.toggle("shadow-sm", active);
+      el.classList.toggle("text-muted-foreground", !active);
+    });
+    document.querySelectorAll("[data-i18n]").forEach((node) => {
+      const el = node as HTMLElement;
+      el.textContent = t(el.dataset.i18n || "");
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach((node) => {
+      const el = node as HTMLElement;
+      el.innerHTML = t(el.dataset.i18nHtml || "");
+    });
+    document.querySelectorAll("[data-i18n-ph]").forEach((node) => {
+      const el = node as HTMLInputElement;
+      el.placeholder = t(el.dataset.i18nPh || "");
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((node) => {
+      const el = node as HTMLElement;
+      el.title = t(el.dataset.i18nTitle || "");
+    });
+    langListeners.forEach((fn) => fn());
+  }
+
+  function initLangToggle(container: HTMLElement | null) {
+    if (!container) return;
+    container.innerHTML = `<span class="flex items-center gap-0.5 rounded-lg border bg-muted/50 p-0.5 text-xs font-medium">
+    <button type="button" data-lang-btn="en" class="rounded-md px-2 py-1 transition">EN</button>
+    <button type="button" data-lang-btn="id" class="rounded-md px-2 py-1 transition">ID</button>
+  </span>`;
+    container.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const button = (event.target as HTMLElement).closest(
+        "[data-lang-btn]",
+      ) as HTMLElement | null;
+      if (button) applyLanguage(button.dataset.langBtn || "id");
+    });
+    applyLanguage(currentLang);
+  }
+
   function escapeHtml(value: unknown) {
     const map: Record<string, string> = {
       "&": "&amp;",
@@ -18,14 +95,21 @@ const App: AppApi = (() => {
   }
 
   function label(value: unknown) {
-    return String(value || "").replaceAll("_", " ");
+    const raw = String(value || "");
+    const hit = STRINGS[`label.${raw}`];
+    if (hit) return hit[currentLang];
+    return raw.replaceAll("_", " ");
+  }
+
+  function localeTag() {
+    return currentLang === "id" ? "id-ID" : "en-US";
   }
 
   function formatDate(value?: string | null) {
     if (!value) return "—";
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return value;
-    return parsed.toLocaleDateString(undefined, {
+    return parsed.toLocaleDateString(localeTag(), {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -36,7 +120,7 @@ const App: AppApi = (() => {
     if (!value) return "—";
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return value;
-    return parsed.toLocaleString(undefined, {
+    return parsed.toLocaleString(localeTag(), {
       month: "short",
       day: "numeric",
       hour: "numeric",
@@ -58,20 +142,29 @@ const App: AppApi = (() => {
       [60, "m"],
     ];
     for (const [size, suffix] of units) {
-      if (seconds >= size) return `${Math.floor(seconds / size)}${suffix} ago`;
+      if (seconds >= size)
+        return t(`time.${suffix}`).replace(
+          "{n}",
+          String(Math.floor(seconds / size)),
+        );
     }
-    return "just now";
+    return t("time.now");
   }
 
-  function daysUntil(value?: string | null) {
+  function dueDays(value?: string | null) {
     if (!value) return null;
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return null;
-    const days = Math.ceil((parsed.getTime() - Date.now()) / 86400000);
-    if (days < 0) return `${-days}d overdue`;
-    if (days === 0) return "due today";
-    if (days === 1) return "tomorrow";
-    return `in ${days}d`;
+    return Math.ceil((parsed.getTime() - Date.now()) / 86400000);
+  }
+
+  function daysUntil(value?: string | null) {
+    const days = dueDays(value);
+    if (days === null) return null;
+    if (days < 0) return t("due.overdue").replace("{n}", String(-days));
+    if (days === 0) return t("due.today");
+    if (days === 1) return t("due.tomorrow");
+    return t("due.in").replace("{n}", String(days));
   }
 
   async function api(path: string, options: RequestInit = {}) {
@@ -267,13 +360,6 @@ const App: AppApi = (() => {
     return `<span class="inline-block h-2 w-2 rounded-full ${STATUS_DOTS[status] || STATUS_DOTS.saved}"></span>`;
   }
 
-  const VERDICT_LABELS: Record<string, string> = {
-    strong: "Strong match",
-    worth_applying: "Worth applying",
-    stretch: "Stretch",
-    skip: "Skip",
-  };
-
   function matchStyle(score: number) {
     if (score >= 75) return "border-emerald-400/50 text-emerald-600 dark:text-emerald-400";
     if (score >= 55) return "border-sky-400/50 text-sky-600 dark:text-sky-400";
@@ -283,7 +369,7 @@ const App: AppApi = (() => {
 
   function matchBadge(score: number | null | undefined, stale = false) {
     if (score === null || score === undefined) return "";
-    return `<span class="badge ${matchStyle(score)}" title="Profile match score${stale ? " — profile changed since scoring" : ""}">${icon("gauge", "w-3 h-3")}${escapeHtml(score)}${stale ? " ·stale" : ""}</span>`;
+    return `<span class="badge ${matchStyle(score)}" title="${t("match.title")}${stale ? t("match.staleTitle") : ""}">${icon("gauge", "w-3 h-3")}${escapeHtml(score)}${stale ? ` ·${t("match.stale")}` : ""}</span>`;
   }
 
   function verdictBadge(verdict: string) {
@@ -293,7 +379,8 @@ const App: AppApi = (() => {
       stretch: "border-amber-400/50 text-amber-600 dark:text-amber-400",
       skip: "border-red-400/50 text-red-500 dark:text-red-400",
     };
-    return `<span class="badge ${styles[verdict] || "border-border text-muted-foreground"}">${escapeHtml(VERDICT_LABELS[verdict] || label(verdict) || "Unknown")}</span>`;
+    const text = STRINGS[`verdict.${verdict}`]?.[currentLang] || label(verdict) || t("common.unknown");
+    return `<span class="badge ${styles[verdict] || "border-border text-muted-foreground"}">${escapeHtml(text)}</span>`;
   }
 
   function initTheme() {
@@ -326,6 +413,7 @@ const App: AppApi = (() => {
     formatDateTime,
     timeAgo,
     daysUntil,
+    dueDays,
     icon,
     spinner,
     statusBadge,
@@ -335,6 +423,12 @@ const App: AppApi = (() => {
     verdictBadge,
     initTheme,
     toggleTheme,
+    t,
+    addStrings,
+    lang,
+    onLangChange,
+    applyLanguage,
+    initLangToggle,
     STATUS_ORDER,
     STATUS_STYLES,
     STATUS_DOTS,

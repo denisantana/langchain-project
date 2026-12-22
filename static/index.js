@@ -17,6 +17,8 @@
   const queryField = form.elements.namedItem("query");
   const siteField = form.elements.namedItem("site");
   const countField = form.elements.namedItem("count");
+  const { t } = App;
+  App.initLangToggle(document.getElementById("langToggle"));
   el("brandIcon").innerHTML = App.icon("sparkles", "w-[18px] h-[18px]");
   el("searchIcon").innerHTML = App.icon("search", "w-4 h-4");
   dashboardLink.href = `${basePath}/dashboard`;
@@ -29,16 +31,23 @@
     App.toggleTheme();
     paintThemeButton();
   });
+  let maxPostings = 10;
+  function paintCountLabel() {
+    const countLabel = document.querySelector(
+      'label[for="count"]'
+    );
+    countLabel.textContent = t("s.countLabel").replace(
+      "{n}",
+      String(maxPostings)
+    );
+  }
   async function init() {
     try {
       const user = await App.requireAuth();
-      userIdentity.textContent = user.display_name || user.email || "Signed in";
-      const maxPostings = user.max_postings || 10;
+      userIdentity.textContent = user.display_name || user.email || t("s.signedIn");
+      maxPostings = user.max_postings || 10;
       countField.max = String(maxPostings);
-      const countLabel = document.querySelector(
-        'label[for="count"]'
-      );
-      countLabel.textContent = `Postings (max ${maxPostings})`;
+      paintCountLabel();
       if (user.role === "admin") {
         const adminLink = document.getElementById(
           "adminLink"
@@ -57,8 +66,8 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     btn.disabled = true;
-    btn.innerHTML = `${App.spinner("w-4 h-4")} Searching\u2026`;
-    statusEl.innerHTML = `${App.spinner("w-4 h-4")}<span>On it \u2014 searching the web for you. Give me about a minute\u2026</span>`;
+    btn.innerHTML = `${App.spinner("w-4 h-4")} ${t("s.searching")}`;
+    statusEl.innerHTML = `${App.spinner("w-4 h-4")}<span>${t("s.searchWait")}</span>`;
     showSkeleton(Math.min(parseInt(countField.value, 10) || 3, 5));
     const body = {
       query: queryField.value,
@@ -74,15 +83,28 @@
       render(data);
     } catch (error) {
       resultsEl.innerHTML = "";
-      statusEl.innerHTML = `<span class="text-destructive">Search failed: ${App.escapeHtml(errorText(error))}</span>`;
+      statusEl.innerHTML = `<span class="text-destructive">${t("s.failed").replace("{e}", App.escapeHtml(errorText(error)))}</span>`;
     } finally {
       btn.disabled = false;
-      btn.textContent = "Search";
+      btn.textContent = t("s.search");
     }
   });
+  let lastData = null;
+  function fallbackUrl(job) {
+    const q = `${job.title} ${job.company}`.trim();
+    if (job.url) {
+      try {
+        const host = new URL(job.url).hostname.replace(/^www\./, "");
+        if (host.endsWith("linkedin.com"))
+          return `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(q)}`;
+        return `https://www.google.com/search?q=${encodeURIComponent(`site:${host} ${q}`)}`;
+      } catch {
+      }
+    }
+    return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+  }
   function render(data) {
     const jobs = data.jobs || [];
-    const sources = data.sources || [];
     let html = "";
     if (data.answer) {
       html += `<div class="mb-4 rounded-lg border-l-2 border-primary bg-card px-4 py-3 text-sm leading-relaxed text-card-foreground">${App.escapeHtml(data.answer)}</div>`;
@@ -90,48 +112,36 @@
     if (jobs.length) {
       html += `
       <div class="mb-3 flex items-center justify-between gap-3">
-        <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">${jobs.length} posting${jobs.length > 1 ? "s" : ""} found</p>
-        <button class="btn-secondary btn-sm" id="scoreMatches">${App.icon("gauge", "w-3.5 h-3.5")}Score matches</button>
+        <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">${t("s.found").replace("{n}", String(jobs.length)).replace("{p}", jobs.length > 1 ? "s" : "")}</p>
+        <button class="btn-secondary btn-sm" id="scoreMatches">${App.icon("gauge", "w-3.5 h-3.5")}${t("s.scoreMatches")}</button>
       </div>`;
       html += '<div class="grid gap-3" id="jobGrid">';
       html += jobs.map((job, index) => `
-      <article class="card group p-4 sm:p-5 transition hover:border-ring/50 hover:shadow-md" data-job-index="${index}">
+      <article class="card group p-4 sm:p-5 transition hover:border-ring/50 hover:shadow-md ${job.closed ? "opacity-70" : ""}" data-job-index="${index}">
         <div class="flex items-start justify-between gap-4">
           <div class="min-w-0">
-            <h3 class="font-semibold leading-snug">${App.escapeHtml(job.title)}</h3>
+            <h3 class="font-semibold leading-snug">${App.escapeHtml(job.title)}${job.closed ? ` <span class="badge border-destructive/50 text-destructive align-middle">${t("s.closed")}</span>` : ""}</h3>
             <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               ${job.company ? `<span class="badge border-primary/30 text-primary">${App.icon("briefcase", "w-3 h-3")}${App.escapeHtml(job.company)}</span>` : ""}
               ${job.location ? `<span class="inline-flex items-center gap-1">${App.icon("pin", "w-3 h-3")}${App.escapeHtml(job.location)}</span>` : ""}
             </div>
           </div>
-          ${job.url ? `<a class="btn-secondary btn-sm shrink-0" href="${App.escapeHtml(job.url)}" target="_blank" rel="noopener">${App.icon("external", "w-3.5 h-3.5")}Posting</a>` : ""}
+          ${job.url ? `<a class="btn-secondary btn-sm shrink-0" href="${App.escapeHtml(job.url)}" target="_blank" rel="noopener">${App.icon("external", "w-3.5 h-3.5")}${t("s.posting")}</a>` : ""}
         </div>
         ${job.requirements ? `<p class="mt-3 line-clamp-3 text-sm leading-relaxed text-muted-foreground">${App.escapeHtml(job.requirements)}</p>` : ""}
         <div class="mt-3 flex items-center gap-2 border-t pt-3">
-          <button class="btn-ghost btn-sm text-primary" data-save-job="${index}">${App.icon("bookmark", "w-3.5 h-3.5")}Save to pipeline</button>
+          <button class="btn-ghost btn-sm text-primary" data-save-job="${index}">${App.icon("bookmark", "w-3.5 h-3.5")}${t("s.save")}</button>
           <span data-score-slot="${index}"></span>
+          <a class="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary hover:underline" href="${App.escapeHtml(fallbackUrl(job))}" target="_blank" rel="noopener" title="${App.escapeHtml(t("s.findAgainHint"))}">${App.icon("search", "w-3 h-3")}${t("s.findAgain")}</a>
         </div>
       </article>
     `).join("");
       html += "</div>";
     }
-    if (sources.length) {
-      html += `
-      <details class="mt-5 group">
-        <summary class="cursor-pointer select-none text-xs font-medium text-muted-foreground hover:text-foreground transition">Sources (${sources.length})</summary>
-        <div class="mt-2 grid gap-1.5">
-          ${sources.map((source) => `
-            <div class="rounded-lg border bg-muted/40 px-3 py-2 text-xs">
-              <span class="block font-medium text-foreground">${App.escapeHtml(source.title)}</span>
-              <a class="text-primary hover:underline break-all" href="${App.escapeHtml(source.url)}" target="_blank" rel="noopener">${App.escapeHtml(source.url)}</a>
-            </div>
-          `).join("")}
-        </div>
-      </details>`;
-    }
-    resultsEl.innerHTML = html || '<p class="text-sm text-muted-foreground">No results.</p>';
+    resultsEl.innerHTML = html || `<p class="text-sm text-muted-foreground">${t("s.noResults")}</p>`;
     resultsEl.dataset.jobs = "1";
     window._lastJobs = jobs;
+    lastData = data;
   }
   document.addEventListener("click", async (event) => {
     const scoreButton = event.target.closest(
@@ -141,28 +151,28 @@
     const jobs = window._lastJobs || [];
     if (!jobs.length || scoreButton.disabled) return;
     scoreButton.disabled = true;
-    scoreButton.innerHTML = `${App.spinner("w-3.5 h-3.5")}Checking profile\u2026`;
+    scoreButton.innerHTML = `${App.spinner("w-3.5 h-3.5")}${t("s.checking")}`;
     try {
       const profile = await App.api("/api/profile");
       if (!profile.profile) {
-        App.toast("Set up your profile first \u2014 Tracker \u2192 Profile.", "error");
+        App.toast(t("s.noProfile"), "error");
         scoreButton.disabled = false;
-        scoreButton.innerHTML = `${App.icon("gauge", "w-3.5 h-3.5")}Score matches`;
+        scoreButton.innerHTML = `${App.icon("gauge", "w-3.5 h-3.5")}${t("s.scoreMatches")}`;
         return;
       }
     } catch (error) {
       App.toast(errorText(error), "error");
       scoreButton.disabled = false;
-      scoreButton.innerHTML = `${App.icon("gauge", "w-3.5 h-3.5")}Score matches`;
+      scoreButton.innerHTML = `${App.icon("gauge", "w-3.5 h-3.5")}${t("s.scoreMatches")}`;
       return;
     }
     const scored = /* @__PURE__ */ new Map();
     for (let index = 0; index < jobs.length; index++) {
       const job = jobs[index];
       const slot = resultsEl.querySelector(`[data-score-slot="${index}"]`);
-      scoreButton.innerHTML = `${App.spinner("w-3.5 h-3.5")}Scoring ${index + 1}/${jobs.length}\u2026`;
+      scoreButton.innerHTML = `${App.spinner("w-3.5 h-3.5")}${t("s.scoring").replace("{a}", String(index + 1)).replace("{b}", String(jobs.length))}`;
       if (!job.url) {
-        if (slot) slot.innerHTML = '<span class="badge text-muted-foreground" title="No posting URL">\u2014</span>';
+        if (slot) slot.innerHTML = `<span class="badge text-muted-foreground" title="${t("s.noUrl")}">\u2014</span>`;
         continue;
       }
       try {
@@ -180,7 +190,7 @@
         scored.set(index, report.overall_score ?? 0);
         if (slot) slot.innerHTML = `${App.matchBadge(report.overall_score)}${App.verdictBadge(report.verdict)}`;
       } catch (error) {
-        if (slot) slot.innerHTML = `<span class="badge border-destructive/50 text-destructive" title="${App.escapeHtml(errorText(error))}">failed</span>`;
+        if (slot) slot.innerHTML = `<span class="badge border-destructive/50 text-destructive" title="${App.escapeHtml(errorText(error))}">${t("s.failedBadge")}</span>`;
       }
     }
     const grid = document.getElementById("jobGrid");
@@ -190,8 +200,8 @@
       ).forEach((card) => grid.appendChild(card));
     }
     scoreButton.disabled = false;
-    scoreButton.innerHTML = `${App.icon("refresh", "w-3.5 h-3.5")}Rescore`;
-    App.toast("Results sorted by match score", "success");
+    scoreButton.innerHTML = `${App.icon("refresh", "w-3.5 h-3.5")}${t("s.rescore")}`;
+    App.toast(t("s.sorted"), "success");
   });
   document.addEventListener("click", async (event) => {
     const saveButton = event.target.closest(
@@ -212,9 +222,9 @@
           requirements: job.requirements || ""
         })
       });
-      saveButton.innerHTML = `${App.icon("check", "w-3.5 h-3.5")}Saved`;
+      saveButton.innerHTML = `${App.icon("check", "w-3.5 h-3.5")}${t("s.saved")}`;
       App.toast(
-        result.created ? `Saved "${job.title || "job"}" to your pipeline` : "Already in your pipeline",
+        result.created ? t("s.savedToast").replace("{t}", job.title || t("label.application")) : t("s.alreadySaved"),
         "success"
       );
     } catch (error) {
@@ -235,5 +245,11 @@
     }
     resultsEl.innerHTML = html + "</div>";
   }
+  App.onLangChange(() => {
+    document.title = t("s.docTitle");
+    paintCountLabel();
+    if (lastData) render(lastData);
+  });
+  document.title = t("s.docTitle");
   init();
 })();

@@ -18,6 +18,9 @@
   const errorMessage = el("errorMessage");
   const successMessage = el("successMessage");
 
+  const { t } = App;
+  App.initLangToggle(el("langToggle"));
+
   const errorText = (error: unknown) =>
     error instanceof Error ? error.message : String(error);
 
@@ -31,28 +34,37 @@
         button.innerHTML = App.icon(show ? "eye-off" : "eye", "w-4 h-4");
         button.setAttribute(
           "aria-label",
-          show ? "Hide password" : "Show password"
+          show ? t("l.hidePassword") : t("l.showPassword")
         );
       });
     }
   );
 
-  const features = [
-    ["search", "AI-powered job search across LinkedIn, Jobstreet, Glints and more"],
-    ["kanban", "Kanban pipeline from saved to offer — no more spreadsheets"],
-    ["bell", "Follow-up reminders so no application goes silent"],
-    ["send", "Telegram bot integration for search, saves and alerts"],
+  const features: [string, string][] = [
+    ["search", "l.feat1"],
+    ["kanban", "l.feat2"],
+    ["bell", "l.feat3"],
+    ["send", "l.feat4"],
   ];
 
   const brand = `<span class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">${App.icon("sparkles", "w-[18px] h-[18px]")}</span><span>Job <span class="text-muted-foreground font-normal">Hunt</span></span>`;
   el("brandMark").innerHTML = brand;
   el("brandMarkMobile").innerHTML = brand;
-  el("featureList").innerHTML = features
-    .map(
-      ([icon, text]) =>
-        `<li class="flex items-start gap-3"><span class="mt-0.5 text-primary">${App.icon(icon, "w-4 h-4")}</span>${text}</li>`
-    )
-    .join("");
+
+  function renderFeatures() {
+    el("featureList").innerHTML = features
+      .map(
+        ([icon, key]) =>
+          `<li class="flex items-start gap-3"><span class="mt-0.5 text-primary">${App.icon(icon, "w-4 h-4")}</span>${t(key)}</li>`
+      )
+      .join("");
+  }
+  renderFeatures();
+  App.onLangChange(() => {
+    document.title = t("l.docTitle");
+    renderFeatures();
+  });
+  document.title = t("l.docTitle");
 
   function showError(message: string) {
     successMessage.classList.add("hidden");
@@ -110,9 +122,9 @@
     registerForm.classList.add("hidden");
     verifyForm.classList.remove("hidden");
     const developmentCode = result.dev_verification_code
-      ? ` Development code: ${result.dev_verification_code}`
+      ? t("l.devCode").replace("{c}", result.dev_verification_code)
       : "";
-    showSuccess(`Verification code sent.${developmentCode}`);
+    showSuccess(`${t("l.sentOk")}${developmentCode}`);
   }
 
   loginTab.addEventListener("click", () => setMode("login"));
@@ -138,7 +150,7 @@
   registerForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (field("registerPassword").value !== field("registerPasswordConfirm").value) {
-      showError("Passwords do not match.");
+      showError(t("l.mismatch"));
       return;
     }
     const button = registerForm.querySelector(
@@ -189,8 +201,7 @@
       const mode = providers.registration_mode;
       const registerHint = el("registerHint");
       if (mode === "open") {
-        registerHint.textContent =
-          "Minimum 12 characters. Registration is open.";
+        registerHint.textContent = t("l.hintOpen");
       }
     })
     .catch(() => {});
@@ -200,41 +211,4 @@
       if (response.ok) window.location.replace(basePath || "/");
     })
     .catch(() => {});
-
-  // EN/ID language toggle for the "How to join" block (shares ajs-lang with the guides)
-  let guideLang = localStorage.getItem("ajs-lang") || "en";
-
-  function applyGuideLang(lang: string) {
-    guideLang = lang === "id" ? "id" : "en";
-    localStorage.setItem("ajs-lang", guideLang);
-    document
-      .querySelectorAll<HTMLElement>("#howToJoin [data-lang]")
-      .forEach((el) => {
-        el.classList.toggle("hidden", el.dataset.lang !== guideLang);
-      });
-    document
-      .querySelectorAll<HTMLElement>("#langToggle [data-lang-btn]")
-      .forEach((el) => {
-        const active = el.dataset.langBtn === guideLang;
-        el.classList.toggle("bg-card", active);
-        el.classList.toggle("text-foreground", active);
-        el.classList.toggle("shadow-sm", active);
-        el.classList.toggle("text-muted-foreground", !active);
-      });
-  }
-
-  el("langToggle").innerHTML = `
-  <span class="flex items-center gap-0.5 rounded-lg border bg-muted/50 p-0.5 text-xs font-medium">
-    <button type="button" data-lang-btn="en" class="rounded-md px-2 py-1 transition">EN</button>
-    <button type="button" data-lang-btn="id" class="rounded-md px-2 py-1 transition">ID</button>
-  </span>`;
-  el("langToggle").addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const button = (event.target as HTMLElement).closest<HTMLElement>(
-      "[data-lang-btn]"
-    );
-    if (button) applyGuideLang(button.dataset.langBtn || "en");
-  });
-  applyGuideLang(guideLang);
 })();

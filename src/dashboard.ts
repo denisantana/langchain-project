@@ -177,9 +177,14 @@
   let profileEditing = false;
   let scoringInProgress = false;
   let isAdmin = false;
+  let lastAnalytics: Analytics | null = null;
+  let lastStats: { total?: number } = {};
+  let lastIntegrations: Integrations | null = null;
 
-  const { escapeHtml, label, formatDate, formatDateTime, timeAgo, daysUntil, icon } = App;
+  const { escapeHtml, label, formatDate, formatDateTime, timeAgo, daysUntil, dueDays, icon, t } = App;
   const statusOrder: string[] = App.STATUS_ORDER;
+
+  App.initLangToggle(document.getElementById("langToggle"));
 
   const statusMessage = el("statusMessage");
   const statCards = el("statCards");
@@ -202,12 +207,12 @@
 
   const BASE_NAV = [
 
-  { id: "overview", icon: "dashboard", label: "Overview" },
-  { id: "pipeline", icon: "kanban", label: "Pipeline" },
-  { id: "applications", icon: "table", label: "Applications" },
-  { id: "profile", icon: "user", label: "Profile" },
-  { id: "reminders", icon: "bell", label: "Reminders" },
-  { id: "integrations", icon: "link", label: "Integrations" },
+  { id: "overview", icon: "dashboard", key: "d.nav.overview" },
+  { id: "pipeline", icon: "kanban", key: "d.nav.pipeline" },
+  { id: "applications", icon: "table", key: "d.nav.applications" },
+  { id: "profile", icon: "user", key: "d.nav.profile" },
+  { id: "reminders", icon: "bell", key: "d.nav.reminders" },
+  { id: "integrations", icon: "link", key: "d.nav.integrations" },
 ];
 
 /* ---------- chrome ---------- */
@@ -221,7 +226,7 @@ function renderNav() {
         : "text-muted-foreground hover:bg-accent/60 hover:text-accent-foreground"
     }">
       ${icon(item.icon, "w-4 h-4 shrink-0")}
-      <span class="flex-1 text-left">${item.label}</span>
+      <span class="flex-1 text-left">${t(item.key)}</span>
       ${item.id === "reminders" && reminderCount ? `<span class="badge border-primary/30 text-primary">${reminderCount}</span>` : ""}
     </button>
   `).join("");
@@ -232,13 +237,13 @@ function renderNav() {
         ? "border-primary/40 bg-primary/10 font-medium text-primary"
         : "text-muted-foreground"
     }">
-      ${icon(item.icon, "w-3.5 h-3.5")}${item.label}
+      ${icon(item.icon, "w-3.5 h-3.5")}${t(item.key)}
       ${item.id === "reminders" && reminderCount ? `<span class="font-semibold">${reminderCount}</span>` : ""}
     </button>
   `).join("");
 
   const active = BASE_NAV.find((item) => item.id === currentSection);
-  pageTitle.textContent = active ? active.label : "Tracker";
+  pageTitle.textContent = active ? t(active.key) : "Tracker";
 }
 
 function switchSection(section: string) {
@@ -267,16 +272,20 @@ function showStatus(message: string, type?: ToastType) {
 
 el("brandIcon").innerHTML = icon("sparkles", "w-[18px] h-[18px]");
 el("brandIconMobile").innerHTML = icon("sparkles", "w-[18px] h-[18px]");
-anchorEl("searchLink").innerHTML = `${icon("search", "w-4 h-4")}Back to search`;
 anchorEl("searchLink").href = `${basePath}/`;
-anchorEl("guideLink").innerHTML = `${icon("note", "w-4 h-4")}User guide`;
 anchorEl("guideLink").href = `${basePath}/user-guide`;
-anchorEl("adminLink").innerHTML = `${icon("shield", "w-3.5 h-3.5")}Admin`;
 anchorEl("adminLink").href = `${basePath}/admin`;
-el("refreshButton").innerHTML = `${icon("refresh", "w-3.5 h-3.5")}<span class="hidden sm:inline">Refresh</span>`;
-el("addJobButton").innerHTML = `${icon("plus", "w-3.5 h-3.5")}<span class="hidden sm:inline">Add job</span>`;
-buttonEl("scoreAllButton").innerHTML = `${icon("gauge", "w-3.5 h-3.5")}Score matches`;
 el("logoutButton").innerHTML = icon("logout", "w-4 h-4");
+
+function renderChrome() {
+  anchorEl("searchLink").innerHTML = `${icon("search", "w-4 h-4")}${t("nav.backToSearch")}`;
+  anchorEl("guideLink").innerHTML = `${icon("note", "w-4 h-4")}${t("nav.userGuide")}`;
+  anchorEl("adminLink").innerHTML = `${icon("shield", "w-3.5 h-3.5")}${t("common.admin")}`;
+  el("refreshButton").innerHTML = `${icon("refresh", "w-3.5 h-3.5")}<span class="hidden sm:inline">${t("common.refresh")}</span>`;
+  el("addJobButton").innerHTML = `${icon("plus", "w-3.5 h-3.5")}<span class="hidden sm:inline">${t("d.addJob")}</span>`;
+  if (!scoringInProgress) buttonEl("scoreAllButton").innerHTML = `${icon("gauge", "w-3.5 h-3.5")}${t("d.scoreAll")}`;
+}
+renderChrome();
 el("drawerClose").innerHTML = icon("x", "w-4 h-4");
 addJobModal.querySelectorAll<HTMLElement>("[data-close-modal]").forEach((el) => {
   if (el.tagName === "BUTTON" && !el.innerHTML) el.innerHTML = icon("x", "w-4 h-4");
@@ -315,7 +324,7 @@ function filterQuery() {
 async function loadDashboard() {
   try {
     const me = await App.requireAuth();
-    userIdentity.textContent = me.display_name || me.email || `User ${me.id}`;
+    userIdentity.textContent = me.display_name || me.email || t("common.user").replace("{n}", String(me.id));
     userIdentity.title = me.email || "";
     isAdmin = me.role === "admin";
     anchorEl("adminLink").classList.toggle("hidden", !isAdmin);
@@ -336,6 +345,9 @@ async function loadDashboard() {
     followUps = followupsResponse.follow_ups || [];
     profileData = profileResponse;
     matchScores = scoresResponse.scores || {};
+    lastAnalytics = analytics;
+    lastStats = applicationsResponse.stats || {};
+    lastIntegrations = integrations;
     renderOverview(analytics, applicationsResponse.stats || {});
     renderBoard();
     renderTable();
@@ -346,7 +358,7 @@ async function loadDashboard() {
     showStatus("");
   } catch (error) {
     if (errorText(error) !== "Login required") {
-      showStatus("Unable to load the dashboard. Please sign in again.", "error");
+      showStatus(t("d.err.load"), "error");
     }
   }
 }
@@ -368,11 +380,11 @@ function renderOverview(analytics: Analytics, stats: { total?: number }) {
   const timing = analytics.timing || {};
 
   statCards.innerHTML = `
-    ${statCard("Tracked", totals.tracked || stats.total || 0, `${stats.total || 0} in pipeline`)}
-    ${statCard("Submitted", totals.submitted || 0, `${totals.responses || 0} responses`, "text-sky-500 dark:text-sky-400")}
-    ${statCard("Interviews", totals.interviews || 0, `${rates.interview_conversion || 0}% conversion`, "text-amber-500 dark:text-amber-400")}
-    ${statCard("Offers", totals.offers || 0, "", "text-emerald-500 dark:text-emerald-400")}
-    ${statCard("Response rate", `${rates.response_rate || 0}%`, `avg reply ${timing.average_days_to_response ?? "—"}d`)}
+    ${statCard(t("d.stat.tracked"), totals.tracked || stats.total || 0, t("d.stat.inPipeline").replace("{n}", String(stats.total || 0)))}
+    ${statCard(t("d.stat.submitted"), totals.submitted || 0, t("d.stat.responses").replace("{n}", String(totals.responses || 0)), "text-sky-500 dark:text-sky-400")}
+    ${statCard(t("d.stat.interviews"), totals.interviews || 0, t("d.stat.conversion").replace("{n}", String(rates.interview_conversion || 0)), "text-amber-500 dark:text-amber-400")}
+    ${statCard(t("d.stat.offers"), totals.offers || 0, "", "text-emerald-500 dark:text-emerald-400")}
+    ${statCard(t("d.stat.responseRate"), `${rates.response_rate || 0}%`, t("d.stat.avgReply").replace("{n}", String(timing.average_days_to_response ?? "—")))}
   `;
 
   const sites = (analytics.sites || []).filter((site) => (site.submitted ?? 0) > 0);
@@ -381,12 +393,12 @@ function renderOverview(analytics: Analytics, stats: { total?: number }) {
       <table class="w-full min-w-[560px] text-sm">
         <thead>
           <tr class="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <th class="pb-2 pr-4 font-medium">Site</th>
-            <th class="pb-2 pr-4 font-medium">Submitted</th>
-            <th class="pb-2 pr-4 font-medium">Responses</th>
-            <th class="pb-2 pr-4 font-medium">Interviews</th>
-            <th class="pb-2 pr-4 font-medium">Offers</th>
-            <th class="pb-2 font-medium">Rejection</th>
+            <th class="pb-2 pr-4 font-medium">${t("d.sites.site")}</th>
+            <th class="pb-2 pr-4 font-medium">${t("d.stat.submitted")}</th>
+            <th class="pb-2 pr-4 font-medium">${t("d.sites.responses")}</th>
+            <th class="pb-2 pr-4 font-medium">${t("d.stat.interviews")}</th>
+            <th class="pb-2 pr-4 font-medium">${t("d.stat.offers")}</th>
+            <th class="pb-2 font-medium">${t("d.sites.rejection")}</th>
           </tr>
         </thead>
         <tbody class="divide-y">
@@ -403,40 +415,39 @@ function renderOverview(analytics: Analytics, stats: { total?: number }) {
         </tbody>
       </table>
     </div>
-  ` : '<p class="text-sm text-muted-foreground">Submit applications to see which sites perform best.</p>';
+  ` : `<p class="text-sm text-muted-foreground">${t("d.sites.empty")}</p>`;
 
   const rejections = analytics.rejections || { by_stage: {}, by_site: {} };
   const stages = Object.entries(rejections.by_stage || {});
   const bySite = Object.entries(rejections.by_site || {});
   analyticsRejections.innerHTML = stages.length || bySite.length ? `
     ${stages.length ? `
-      <p class="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">By stage</p>
+      <p class="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">${t("d.reject.byStage")}</p>
       <ul class="mb-4 space-y-1.5 text-sm">
         ${stages.map(([stage, count]) => `
           <li class="flex items-center justify-between"><span class="flex items-center gap-2">${App.statusDot(stage)}${escapeHtml(label(stage))}</span><span class="font-medium">${escapeHtml(count)}</span></li>
         `).join("")}
       </ul>` : ""}
     ${bySite.length ? `
-      <p class="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">By site</p>
+      <p class="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">${t("d.reject.bySite")}</p>
       <ul class="mb-4 space-y-1.5 text-sm">
         ${bySite.map(([site, count]) => `
           <li class="flex items-center justify-between"><span>${escapeHtml(site)}</span><span class="font-medium">${escapeHtml(count)}</span></li>
         `).join("")}
       </ul>` : ""}
-    <p class="text-xs text-muted-foreground">Average rejection time: ${timing.average_days_to_rejection ?? "—"} days</p>
-  ` : '<p class="text-sm text-muted-foreground">No rejections recorded yet.</p>';
+    <p class="text-xs text-muted-foreground">${t("d.reject.avg").replace("{n}", String(timing.average_days_to_rejection ?? "—"))}</p>
+  ` : `<p class="text-sm text-muted-foreground">${t("d.reject.empty")}</p>`;
 
   renderUpcoming();
 }
 
 function reminderDueBadge(dueAt?: string | null) {
   const text = daysUntil(dueAt);
-  if (!text) return "";
-  const overdue = text.includes("overdue");
-  const today = text === "due today";
-  const style = overdue
+  const days = dueDays(dueAt);
+  if (!text || days === null) return "";
+  const style = days < 0
     ? "border-destructive/50 text-destructive"
-    : today
+    : days === 0
       ? "border-warning/50 text-warning"
       : "border-border text-muted-foreground";
   return `<span class="badge ${style}">${icon("clock", "w-3 h-3")}${text}</span>`;
@@ -447,13 +458,13 @@ function renderUpcoming() {
   upcomingReminders.innerHTML = upcoming.length ? upcoming.map((followUp) => `
     <div class="flex items-center gap-3 border-t py-2.5 first:border-t-0 first:pt-0 last:pb-0">
       <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-medium">${escapeHtml(followUp.title || followUp.company || "Application")}</p>
-        <p class="text-xs text-muted-foreground">${escapeHtml(label(followUp.kind))} · due ${escapeHtml(formatDateTime(followUp.due_at))}</p>
+        <p class="truncate text-sm font-medium">${escapeHtml(followUp.title || followUp.company || t("label.application"))}</p>
+        <p class="text-xs text-muted-foreground">${escapeHtml(label(followUp.kind))} · ${t("d.remind.duePrefix")} ${escapeHtml(formatDateTime(followUp.due_at))}</p>
       </div>
       ${reminderDueBadge(followUp.due_at)}
-      <button class="btn-ghost btn-sm" data-show-detail="${escapeHtml(followUp.application_id)}">Open</button>
+      <button class="btn-ghost btn-sm" data-show-detail="${escapeHtml(followUp.application_id)}">${t("common.open")}</button>
     </div>
-  `).join("") : '<p class="text-sm text-muted-foreground">No pending reminders.</p>';
+  `).join("") : `<p class="text-sm text-muted-foreground">${t("d.remind.empty")}</p>`;
 }
 
 /* ---------- pipeline board ---------- */
@@ -482,7 +493,7 @@ function renderBoard() {
             </div>
             ${matchBadgeFor(application) ? `<div class="mt-2 border-t pt-2">${matchBadgeFor(application)}</div>` : ""}
           </article>
-        `).join("") || '<p class="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground/70">Drop here</p>'}
+        `).join("") || `<p class="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground/70">${t("d.board.drop")}</p>`}
       </div>
     </section>
   `).join("");
@@ -525,8 +536,8 @@ boardElement.addEventListener("drop", async (event) => {
   const application = applications.find((item) => String(item.id) === applicationId);
   if (!application || application.current_status === newStatus) return;
   try {
-    await updateStatus(applicationId, newStatus, "Moved on pipeline board");
-    App.toast(`Moved to ${label(newStatus)}`, "success");
+    await updateStatus(applicationId, newStatus, t("d.board.movedNote"));
+    App.toast(t("d.board.movedToast").replace("{status}", label(newStatus)), "success");
   } catch (error) {
     App.toast(errorText(error), "error");
   }
@@ -550,7 +561,7 @@ function matchBadgeFor(application: Application) {
 async function scoreAllMissing() {
   if (scoringInProgress) return;
   if (!profileData?.profile) {
-    App.toast("Set up your profile first — upload your CV.", "error");
+    App.toast(t("d.score.noProfile"), "error");
     switchSection("profile");
     return;
   }
@@ -560,7 +571,7 @@ async function scoreAllMissing() {
       matchScores[String(application.job_posting_id)]!.stale
   );
   if (!targets.length) {
-    App.toast("Every tracked job already has a current score.", "info");
+    App.toast(t("d.score.allCurrent"), "info");
     return;
   }
 
@@ -568,7 +579,7 @@ async function scoreAllMissing() {
   const button = buttonEl("scoreAllButton");
   let scored = 0;
   const paint = () => {
-    button.innerHTML = `${App.spinner("w-3.5 h-3.5")}Scoring ${scored}/${targets.length}…`;
+    button.innerHTML = `${App.spinner("w-3.5 h-3.5")}${t("d.score.progress").replace("{a}", String(scored)).replace("{b}", String(targets.length))}`;
     button.disabled = true;
   };
   paint();
@@ -586,16 +597,16 @@ async function scoreAllMissing() {
           stale: false,
         };
       } catch (error) {
-        App.toast(`Failed: ${applicationTitle(application)} — ${errorText(error)}`, "error");
+        App.toast(t("d.score.failed").replace("{t}", applicationTitle(application)).replace("{e}", errorText(error)), "error");
       }
       scored += 1;
       paint();
     }
-    App.toast(`Scored ${scored} job${scored > 1 ? "s" : ""}`, "success");
+    App.toast(t(scored > 1 ? "d.score.doneN" : "d.score.done1").replace("{n}", String(scored)), "success");
   } finally {
     scoringInProgress = false;
     button.disabled = false;
-    button.innerHTML = `${icon("gauge", "w-3.5 h-3.5")}Score matches`;
+    button.innerHTML = `${icon("gauge", "w-3.5 h-3.5")}${t("d.scoreAll")}`;
     await loadDashboard();
   }
 }
@@ -608,35 +619,37 @@ const profileCard = el("profileCard");
 let profileSetupMode = false;
 
 const PROFILE_FIELDS = [
-  { key: "full_name", label: "Full name", type: "text" },
-  { key: "headline", label: "Headline", type: "text", placeholder: "Backend Engineer" },
-  { key: "years_experience", label: "Years of experience", type: "number" },
-  { key: "seniority", label: "Seniority", type: "select", options: ["unknown", "junior", "mid", "senior", "lead", "executive"] },
-  { key: "location", label: "Location", type: "text", placeholder: "Jakarta, Indonesia" },
-  { key: "remote_ok", label: "Open to remote", type: "tri" },
-  { key: "open_to_relocation", label: "Open to relocation", type: "tri" },
-  { key: "work_authorization", label: "Work authorization", type: "text", placeholder: "Indonesia citizen" },
-  { key: "salary_expectation", label: "Salary expectation", type: "text" },
-  { key: "skills", label: "Skills", type: "list", placeholder: "Python, FastAPI, LangChain…", wide: true },
-  { key: "roles", label: "Target roles", type: "list", placeholder: "AI engineer, backend engineer…" },
-  { key: "industries", label: "Industries", type: "list", placeholder: "SaaS, fintech…" },
-  { key: "languages", label: "Languages", type: "list", placeholder: "Indonesian, English…" },
-  { key: "preferences", label: "Preferences", type: "list", placeholder: "Remote only, no on-call…" },
-  { key: "summary", label: "Summary", type: "textarea", wide: true },
+  { key: "full_name", label: "d.pf.full_name", type: "text" },
+  { key: "headline", label: "d.pf.headline", type: "text", placeholder: "Backend Engineer" },
+  { key: "years_experience", label: "d.pf.years_experience", type: "number" },
+  { key: "seniority", label: "d.pf.seniority", type: "select", options: ["unknown", "junior", "mid", "senior", "lead", "executive"] },
+  { key: "location", label: "d.pf.location", type: "text", placeholder: "Jakarta, Indonesia" },
+  { key: "remote_ok", label: "d.pf.remote_ok", type: "tri" },
+  { key: "open_to_relocation", label: "d.pf.open_to_relocation", type: "tri" },
+  { key: "work_authorization", label: "d.pf.work_authorization", type: "text", placeholder: "d.pf.ph.work_authorization" },
+  { key: "salary_expectation", label: "d.pf.salary_expectation", type: "text" },
+  { key: "skills", label: "d.pf.skills", type: "list", placeholder: "Python, FastAPI, LangChain…", wide: true },
+  { key: "roles", label: "d.pf.roles", type: "list", placeholder: "AI engineer, backend engineer…" },
+  { key: "industries", label: "d.pf.industries", type: "list", placeholder: "SaaS, fintech…" },
+  { key: "languages", label: "d.pf.languages", type: "list", placeholder: "d.pf.ph.languages" },
+  { key: "preferences", label: "d.pf.preferences", type: "list", placeholder: "d.pf.ph.preferences" },
+  { key: "summary", label: "d.pf.summary", type: "textarea", wide: true },
 ];
 
 function profileField(field: ProfileField, value: unknown) {
   const id = `profile-${field.key}`;
-  const base = `<label class="label" for="${id}">${field.label}</label>`;
+  const fieldLabel = field.label.startsWith("d.") ? t(field.label) : field.label;
+  const fieldPh = field.placeholder?.startsWith("d.") ? t(field.placeholder) : (field.placeholder || "");
+  const base = `<label class="label" for="${id}">${fieldLabel}</label>`;
   if (field.type === "select") {
     return `<div>${base}<select id="${id}" name="${field.key}" class="input">${(field.options || []).map((option) => `<option value="${option}" ${option === value ? "selected" : ""}>${label(option)}</option>`).join("")}</select></div>`;
   }
   if (field.type === "tri") {
     const current = value === true ? "yes" : value === false ? "no" : "";
     return `<div>${base}<select id="${id}" name="${field.key}" class="input">
-      <option value="" ${!current ? "selected" : ""}>Not specified</option>
-      <option value="yes" ${current === "yes" ? "selected" : ""}>Yes</option>
-      <option value="no" ${current === "no" ? "selected" : ""}>No</option>
+      <option value="" ${!current ? "selected" : ""}>${t("common.notSpecified")}</option>
+      <option value="yes" ${current === "yes" ? "selected" : ""}>${t("common.yes")}</option>
+      <option value="no" ${current === "no" ? "selected" : ""}>${t("common.no")}</option>
     </select></div>`;
   }
   if (field.type === "textarea") {
@@ -644,25 +657,25 @@ function profileField(field: ProfileField, value: unknown) {
   }
   if (field.type === "list") {
     const text = Array.isArray(value) ? value.join(", ") : (value || "");
-    return `<div class="${field.wide ? "sm:col-span-2" : ""}">${base}<input id="${id}" name="${field.key}" class="input" placeholder="${escapeHtml(field.placeholder || "Comma-separated")}" value="${escapeHtml(text)}"></div>`;
+    return `<div class="${field.wide ? "sm:col-span-2" : ""}">${base}<input id="${id}" name="${field.key}" class="input" placeholder="${escapeHtml(fieldPh || t("d.pf.ph.list"))}" value="${escapeHtml(text)}"></div>`;
   }
-  return `<div>${base}<input id="${id}" name="${field.key}" type="${field.type}" class="input" placeholder="${escapeHtml(field.placeholder || "")}" value="${escapeHtml(value ?? "")}"></div>`;
+  return `<div>${base}<input id="${id}" name="${field.key}" type="${field.type}" class="input" placeholder="${escapeHtml(fieldPh)}" value="${escapeHtml(value ?? "")}"></div>`;
 }
 
 function renderProfileForm(profile?: Profile | null) {
   return `
     <div class="mb-4 flex items-center justify-between gap-3">
       <div>
-        <h3 class="font-semibold">${profileDraft ? "Review parsed profile" : "Edit profile"}</h3>
-        <p class="text-xs text-muted-foreground">${profileDraft ? "Check the parsed fields below, then save." : "Changes invalidate older match scores — they will be re-scored."}</p>
+        <h3 class="font-semibold">${t(profileDraft ? "d.profile.review" : "d.profile.editTitle")}</h3>
+        <p class="text-xs text-muted-foreground">${t(profileDraft ? "d.profile.reviewHint" : "d.profile.editHint")}</p>
       </div>
-      ${profileDraft ? '<span class="badge border-primary/40 text-primary">draft</span>' : ""}
+      ${profileDraft ? `<span class="badge border-primary/40 text-primary">${t("d.profile.draft")}</span>` : ""}
     </div>
     <form id="profile-form" class="grid gap-3 sm:grid-cols-2">
       ${PROFILE_FIELDS.map((field) => profileField(field, profile?.[field.key])).join("")}
       <div class="flex justify-end gap-2 pt-2 sm:col-span-2">
-        <button type="button" class="btn-secondary" data-profile-cancel>Cancel</button>
-        <button type="submit" class="btn">${icon("check", "w-4 h-4")}Save profile</button>
+        <button type="button" class="btn-secondary" data-profile-cancel>${t("common.cancel")}</button>
+        <button type="submit" class="btn">${icon("check", "w-4 h-4")}${t("d.profile.save")}</button>
       </div>
     </form>`;
 }
@@ -672,45 +685,45 @@ function profileSetupCard() {
     <div class="flex items-start gap-3">
       <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">${icon("user", "w-4 h-4")}</span>
       <div>
-        <h3 class="font-semibold">Score jobs against your profile</h3>
-        <p class="mt-0.5 text-sm text-muted-foreground">Upload your CV once — it is parsed into a structured profile used to score every job you track. The file itself is discarded after parsing.</p>
-        <p class="mt-2 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">${icon("alert", "w-3.5 h-3.5 mt-0.5 shrink-0")}<span>Remove personal details (phone, address, ID numbers) from your CV before uploading — the parser only needs skills and experience.</span></p>
+        <h3 class="font-semibold">${t("d.cv.title")}</h3>
+        <p class="mt-0.5 text-sm text-muted-foreground">${t("d.cv.body")}</p>
+        <p class="mt-2 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">${icon("alert", "w-3.5 h-3.5 mt-0.5 shrink-0")}<span>${t("d.cv.warn")}</span></p>
       </div>
     </div>
     <div id="cvDropzone" class="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition hover:border-ring/60 hover:bg-muted/30">
       <span class="text-muted-foreground">${icon("upload", "w-6 h-6")}</span>
-      <p class="text-sm font-medium">Drop your CV here or click to browse</p>
-      <p class="text-xs text-muted-foreground">PDF, DOCX, or TXT — max 5 MB</p>
+      <p class="text-sm font-medium">${t("d.cv.drop")}</p>
+      <p class="text-xs text-muted-foreground">${t("d.cv.formats")}</p>
       <input type="file" id="cvFile" accept=".pdf,.docx,.txt,.md" class="hidden">
     </div>
     <div class="mt-4">
-      <div class="mb-2 flex items-center gap-2 text-xs text-muted-foreground"><span class="h-px flex-1 bg-border"></span>or paste your CV text<span class="h-px flex-1 bg-border"></span></div>
-      <textarea id="cvText" rows="5" class="input" placeholder="Paste the full text of your CV…"></textarea>
+      <div class="mb-2 flex items-center gap-2 text-xs text-muted-foreground"><span class="h-px flex-1 bg-border"></span>${t("d.cv.orPaste")}<span class="h-px flex-1 bg-border"></span></div>
+      <textarea id="cvText" rows="5" class="input" placeholder="${t("d.cv.pastePh")}"></textarea>
       <div class="mt-3 flex justify-end">
-        <button class="btn" id="cvParseText">${icon("sparkles", "w-4 h-4")}Parse CV</button>
+        <button class="btn" id="cvParseText">${icon("sparkles", "w-4 h-4")}${t("d.cv.parse")}</button>
       </div>
     </div>`;
 }
 
 function profileSummaryCard(profile: Profile) {
   const meta = [
-    ["Seniority", label(profile.seniority || "unknown")],
-    ["Experience", profile.years_experience != null ? `${profile.years_experience} yrs` : "—"],
-    ["Location", profile.location || "—"],
-    ["Work auth", profile.work_authorization || "—"],
-    ["Remote", profile.remote_ok === true ? "Yes" : profile.remote_ok === false ? "No" : "—"],
-    ["Relocation", profile.open_to_relocation === true ? "Yes" : profile.open_to_relocation === false ? "No" : "—"],
+    [t("d.pf.seniority"), label(profile.seniority || "unknown")],
+    [t("d.pf.years_experience"), profile.years_experience != null ? t("d.ps.exp").replace("{n}", String(profile.years_experience)) : "—"],
+    [t("d.pf.location"), profile.location || "—"],
+    [t("d.ps.workAuth"), profile.work_authorization || "—"],
+    [t("d.ps.remote"), profile.remote_ok === true ? t("common.yes") : profile.remote_ok === false ? t("common.no") : "—"],
+    [t("d.ps.reloc"), profile.open_to_relocation === true ? t("common.yes") : profile.open_to_relocation === false ? t("common.no") : "—"],
   ];
   return `
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h3 class="font-semibold">${escapeHtml(profile.full_name || "Your profile")}</h3>
+        <h3 class="font-semibold">${escapeHtml(profile.full_name || t("d.ps.yourProfile"))}</h3>
         ${profile.headline ? `<p class="text-sm text-muted-foreground">${escapeHtml(profile.headline)}</p>` : ""}
       </div>
       <div class="flex items-center gap-2">
-        ${profileData?.has_cv ? `<button class="btn-ghost btn-sm" data-profile-reparse title="Re-run parsing on the stored CV">${icon("refresh", "w-3.5 h-3.5")}Re-parse</button>` : ""}
-        <button class="btn-ghost btn-sm" data-profile-replace>${icon("upload", "w-3.5 h-3.5")}Replace CV</button>
-        <button class="btn-secondary btn-sm" data-profile-edit>${icon("note", "w-3.5 h-3.5")}Edit</button>
+        ${profileData?.has_cv ? `<button class="btn-ghost btn-sm" data-profile-reparse title="${t("d.cv.reparseTitle")}">${icon("refresh", "w-3.5 h-3.5")}${t("d.cv.reparse")}</button>` : ""}
+        <button class="btn-ghost btn-sm" data-profile-replace>${icon("upload", "w-3.5 h-3.5")}${t("d.cv.replace")}</button>
+        <button class="btn-secondary btn-sm" data-profile-edit>${icon("note", "w-3.5 h-3.5")}${t("common.edit")}</button>
       </div>
     </div>
     ${profile.summary ? `<p class="mt-3 text-sm leading-relaxed text-muted-foreground">${escapeHtml(profile.summary)}</p>` : ""}
@@ -719,18 +732,18 @@ function profileSummaryCard(profile: Profile) {
     </div>
     ${(profile.skills || []).length ? `
       <div class="mt-4">
-        <p class="label mb-1.5">Skills</p>
+        <p class="label mb-1.5">${t("d.pf.skills")}</p>
         <div class="flex flex-wrap gap-1.5">${(profile.skills || []).map((skill) => `<span class="badge border-primary/30 text-primary">${escapeHtml(skill)}</span>`).join("")}</div>
       </div>` : ""}
     ${([
-        ["Target roles", profile.roles],
-        ["Industries", profile.industries],
-        ["Languages", profile.languages],
-        ["Preferences", profile.preferences],
+        ["d.pf.roles", profile.roles],
+        ["d.pf.industries", profile.industries],
+        ["d.pf.languages", profile.languages],
+        ["d.pf.preferences", profile.preferences],
       ] as [string, string[] | undefined][])
       .filter(([, items]) => items?.length)
-      .map(([key, items]) => `<div class="mt-3"><p class="label mb-1">${key}</p><p class="text-sm text-muted-foreground">${escapeHtml((items || []).join(" · "))}</p></div>`).join("")}
-    <p class="mt-4 border-t pt-3 text-xs text-muted-foreground">Profile v${profileData?.version} · updated ${escapeHtml(formatDateTime(profileData?.updated_at))} · editing bumps the version and marks existing scores stale</p>`;
+      .map(([key, items]) => `<div class="mt-3"><p class="label mb-1">${t(key)}</p><p class="text-sm text-muted-foreground">${escapeHtml((items || []).join(" · "))}</p></div>`).join("")}
+    <p class="mt-4 border-t pt-3 text-xs text-muted-foreground">${t("d.ps.footer").replace("{v}", String(profileData?.version)).replace("{d}", escapeHtml(formatDateTime(profileData?.updated_at)))}</p>`;
 }
 
 function renderProfile() {
@@ -768,14 +781,14 @@ async function parseCvUpload(file: File) {
   const formData = new FormData();
   formData.append("file", file);
   const dropzone = el("cvDropzone");
-  if (dropzone) dropzone.innerHTML = `<div class="flex items-center gap-2 text-sm text-muted-foreground">${App.spinner()}Parsing ${escapeHtml(file.name)} — usually 15–30s…</div>`;
+  if (dropzone) dropzone.innerHTML = `<div class="flex items-center gap-2 text-sm text-muted-foreground">${App.spinner()}${t("d.cv.parsingFile").replace("{file}", escapeHtml(file.name))}</div>`;
   try {
     const result = await App.apiUpload("/api/profile/parse-upload", formData);
     profileDraft = { profile: result.profile, cv_text: result.cv_text };
     profileSetupMode = false;
     profileEditing = false;
     renderProfile();
-    App.toast("CV parsed — review and save.", "success");
+    App.toast(t("d.cv.parsed"), "success");
   } catch (error) {
     App.toast(errorText(error), "error");
     renderProfile();
@@ -811,12 +824,12 @@ document.addEventListener("click", async (event) => {
   if (target.closest<HTMLButtonElement>("[data-profile-reparse]")) {
     const button = target.closest<HTMLButtonElement>("[data-profile-reparse]")!;
     button.disabled = true;
-    button.innerHTML = `${App.spinner("w-3.5 h-3.5")}Re-parsing…`;
+    button.innerHTML = `${App.spinner("w-3.5 h-3.5")}${t("d.cv.reparsing")}`;
     try {
       const result = await App.api("/api/profile/reparse", { method: "POST", body: "{}" });
       profileDraft = { profile: result.profile, cv_text: result.cv_text };
       renderProfile();
-      App.toast("Re-parsed — review and save.", "success");
+      App.toast(t("d.cv.reparsed"), "success");
     } catch (error) {
       App.toast(errorText(error), "error");
       button.disabled = false;
@@ -827,11 +840,11 @@ document.addEventListener("click", async (event) => {
     const button = target.closest<HTMLButtonElement>("#cvParseText")!;
     const cvText = textareaEl("cvText").value.trim();
     if (!cvText || cvText.length < 50) {
-      App.toast("Paste your full CV text first.", "error");
+      App.toast(t("d.cv.pasteFirst"), "error");
       return;
     }
     button.disabled = true;
-    button.innerHTML = `${App.spinner("w-4 h-4")}Parsing…`;
+    button.innerHTML = `${App.spinner("w-4 h-4")}${t("d.cv.parsing")}`;
     try {
       const result = await App.api("/api/profile/parse", {
         method: "POST",
@@ -840,11 +853,11 @@ document.addEventListener("click", async (event) => {
       profileDraft = { profile: result.profile, cv_text: result.cv_text };
       profileSetupMode = false;
       renderProfile();
-      App.toast("CV parsed — review and save.", "success");
+      App.toast(t("d.cv.parsed"), "success");
     } catch (error) {
       App.toast(errorText(error), "error");
       button.disabled = false;
-      button.innerHTML = `${icon("sparkles", "w-4 h-4")}Parse CV`;
+      button.innerHTML = `${icon("sparkles", "w-4 h-4")}${t("d.cv.parse")}`;
     }
   }
 });
@@ -879,7 +892,7 @@ document.addEventListener("submit", async (event) => {
   const submitButton = (event.target as HTMLFormElement).querySelector<HTMLButtonElement>('button[type="submit"]');
   if (!submitButton) return;
   submitButton.disabled = true;
-  submitButton.innerHTML = `${App.spinner("w-4 h-4")}Saving…`;
+  submitButton.innerHTML = `${App.spinner("w-4 h-4")}${t("d.profile.saving")}`;
   try {
     const result = await App.api("/api/profile", {
       method: "PUT",
@@ -892,26 +905,26 @@ document.addEventListener("submit", async (event) => {
     profileDraft = null;
     profileEditing = false;
     profileSetupMode = false;
-    App.toast(`Profile saved (v${result.version})`, "success");
+    App.toast(t("d.profile.saved").replace("{n}", String(result.version)), "success");
     await loadDashboard();
   } catch (error) {
     App.toast(errorText(error), "error");
     submitButton.disabled = false;
-    submitButton.innerHTML = `${icon("check", "w-4 h-4")}Save profile`;
+    submitButton.innerHTML = `${icon("check", "w-4 h-4")}${t("d.profile.save")}`;
   }
 });
 
 /* ---------- applications table ---------- */
 
 function applicationTitle(application: Application) {
-  return application.title || application.company || application.source_site || "Untitled job";
+  return application.title || application.company || application.source_site || t("d.untitled");
 }
 
 function renderFilterOptions() {
   const statusSelect = selectEl("filter-status");
   const selected = statusSelect.value;
   const statuses = filterOptions.statuses?.length ? filterOptions.statuses : statusOrder;
-  statusSelect.innerHTML = '<option value="">All statuses</option>' + statuses.map((status) => `
+  statusSelect.innerHTML = `<option value="">${t("d.filters.allStatuses")}</option>` + statuses.map((status) => `
     <option value="${escapeHtml(status)}" ${status === selected ? "selected" : ""}>${escapeHtml(label(status))}</option>
   `).join("");
   el("company-options").innerHTML = (filterOptions.companies || [])
@@ -935,8 +948,8 @@ function renderTable() {
     applicationsElement.innerHTML = `
       <div class="flex flex-col items-center gap-2 py-14 text-center">
         <span class="text-muted-foreground">${icon("inbox", "w-8 h-8")}</span>
-        <p class="text-sm text-muted-foreground">No applications match these filters.</p>
-        <button class="btn-secondary btn-sm" data-open-add-job>${icon("plus", "w-3.5 h-3.5")}Add a job</button>
+        <p class="text-sm text-muted-foreground">${t("d.table.empty")}</p>
+        <button class="btn-secondary btn-sm" data-open-add-job>${icon("plus", "w-3.5 h-3.5")}${t("d.addJob")}</button>
       </div>`;
     return;
   }
@@ -945,13 +958,13 @@ function renderTable() {
     <table class="w-full min-w-[820px] text-sm">
       <thead>
         <tr class="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-          <th class="px-4 py-3 font-medium">Job</th>
-          <th class="px-4 py-3 font-medium">Company</th>
-          <th class="px-4 py-3 font-medium">Site</th>
-          <th class="px-4 py-3 font-medium">Status</th>
-          <th class="px-4 py-3 font-medium">Match</th>
-          <th class="px-4 py-3 font-medium">Updated</th>
-          <th class="px-4 py-3 font-medium text-right">Actions</th>
+          <th class="px-4 py-3 font-medium">${t("d.table.job")}</th>
+          <th class="px-4 py-3 font-medium">${t("d.table.company")}</th>
+          <th class="px-4 py-3 font-medium">${t("d.table.site")}</th>
+          <th class="px-4 py-3 font-medium">${t("d.filters.status")}</th>
+          <th class="px-4 py-3 font-medium">${t("d.table.match")}</th>
+          <th class="px-4 py-3 font-medium">${t("d.table.updated")}</th>
+          <th class="px-4 py-3 font-medium text-right">${t("d.table.actions")}</th>
         </tr>
       </thead>
       <tbody class="divide-y">
@@ -959,7 +972,7 @@ function renderTable() {
           <tr class="transition hover:bg-muted/30">
             <td class="px-4 py-3">
               <p class="font-medium">${escapeHtml(applicationTitle(application))}</p>
-              <a class="inline-flex items-center gap-1 text-xs text-primary hover:underline" href="${escapeHtml(application.canonical_url)}" target="_blank" rel="noopener noreferrer">${icon("external", "w-3 h-3")}posting</a>
+              <a class="inline-flex items-center gap-1 text-xs text-primary hover:underline" href="${escapeHtml(application.canonical_url)}" target="_blank" rel="noopener noreferrer">${icon("external", "w-3 h-3")}${t("d.table.posting")}</a>
             </td>
             <td class="px-4 py-3 text-muted-foreground">${escapeHtml(application.company || "—")}</td>
             <td class="px-4 py-3 text-muted-foreground">${escapeHtml(application.source_site || "—")}</td>
@@ -967,7 +980,7 @@ function renderTable() {
             <td class="px-4 py-3">${matchBadgeFor(application) || '<span class="text-xs text-muted-foreground">—</span>'}</td>
             <td class="px-4 py-3 text-muted-foreground whitespace-nowrap" title="${escapeHtml(formatDateTime(application.updated_at))}">${escapeHtml(timeAgo(application.updated_at) || "—")}</td>
             <td class="px-4 py-3 text-right">
-              <button class="btn-ghost btn-sm" data-show-detail="${escapeHtml(application.id)}">Details</button>
+              <button class="btn-ghost btn-sm" data-show-detail="${escapeHtml(application.id)}">${t("common.details")}</button>
             </td>
           </tr>
         `).join("")}
@@ -983,7 +996,7 @@ function renderFollowups() {
     followupsElement.innerHTML = `
       <div class="flex flex-col items-center gap-2 py-14 text-center">
         <span class="text-muted-foreground">${icon("bell", "w-8 h-8")}</span>
-        <p class="text-sm text-muted-foreground">No pending reminders. Schedule one from an application's details.</p>
+        <p class="text-sm text-muted-foreground">${t("d.fu.empty")}</p>
       </div>`;
     return;
   }
@@ -992,7 +1005,7 @@ function renderFollowups() {
     <article class="flex flex-wrap items-center gap-3 px-5 py-4">
       <div class="min-w-0 flex-1">
         <button class="font-medium hover:text-primary transition text-left" data-show-detail="${escapeHtml(followUp.application_id)}">
-          ${escapeHtml(followUp.title || followUp.company || "Application")}
+          ${escapeHtml(followUp.title || followUp.company || t("label.application"))}
         </button>
         <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span class="inline-flex items-center gap-1">${icon("calendar", "w-3 h-3")}${escapeHtml(formatDateTime(followUp.due_at))}</span>
@@ -1001,7 +1014,7 @@ function renderFollowups() {
         </div>
         ${followUp.message ? `<p class="mt-1.5 text-xs text-muted-foreground">${escapeHtml(followUp.message)}</p>` : ""}
       </div>
-      <button class="btn-secondary btn-sm" data-followup-done="${escapeHtml(followUp.id)}">${icon("check", "w-3.5 h-3.5")}Done</button>
+      <button class="btn-secondary btn-sm" data-followup-done="${escapeHtml(followUp.id)}">${icon("check", "w-3.5 h-3.5")}${t("common.done")}</button>
     </article>
   `).join("");
 }
@@ -1018,16 +1031,16 @@ function renderTelegramIntegration(integrations: Integrations) {
             <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-400/10 text-sky-500">${icon("send", "w-4 h-4")}</span>
             <div>
               <h3 class="font-semibold">Telegram</h3>
-              <p class="flex items-center gap-1.5 text-xs text-success"><span class="h-1.5 w-1.5 rounded-full bg-success"></span>Connected</p>
+              <p class="flex items-center gap-1.5 text-xs text-success"><span class="h-1.5 w-1.5 rounded-full bg-success"></span>${t("d.tg.connected")}</p>
             </div>
           </div>
           <div class="mt-3 space-y-1 text-sm text-muted-foreground">
             ${telegram.telegram_username ? `<p>@${escapeHtml(telegram.telegram_username)}</p>` : ""}
             <p>User ID: ${escapeHtml(telegram.telegram_user_id || "—")}</p>
-            <p>Bot commands and follow-up reminders are enabled.</p>
+            <p>${t("d.tg.enabled")}</p>
           </div>
         </div>
-        <button class="btn-secondary btn-sm" data-telegram-disconnect="1">Disconnect</button>
+        <button class="btn-secondary btn-sm" data-telegram-disconnect="1">${t("d.tg.disconnect")}</button>
       </div>`;
     return;
   }
@@ -1037,20 +1050,20 @@ function renderTelegramIntegration(integrations: Integrations) {
       <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">${icon("send", "w-4 h-4")}</span>
       <div>
         <h3 class="font-semibold">Telegram</h3>
-        <p class="flex items-center gap-1.5 text-xs text-muted-foreground"><span class="h-1.5 w-1.5 rounded-full bg-muted-foreground/50"></span>Not connected</p>
+        <p class="flex items-center gap-1.5 text-xs text-muted-foreground"><span class="h-1.5 w-1.5 rounded-full bg-muted-foreground/50"></span>${t("d.tg.notConnected")}</p>
       </div>
     </div>
-    <p class="mt-3 text-sm text-muted-foreground">Connect Telegram to use bot commands and receive follow-up reminders.</p>
+    <p class="mt-3 text-sm text-muted-foreground">${t("d.tg.hint")}</p>
     ${pendingTelegramLink ? `
       <div class="mt-4 rounded-lg border border-dashed border-primary/50 bg-primary/5 px-4 py-3 text-center font-mono text-lg tracking-[0.3em] text-primary">${escapeHtml(pendingTelegramLink.code)}</div>
-      <p class="mt-2 text-xs text-muted-foreground">Expires: ${escapeHtml(formatDateTime(pendingTelegramLink.expires_at))}</p>
+      <p class="mt-2 text-xs text-muted-foreground">${t("d.tg.expires")} ${escapeHtml(formatDateTime(pendingTelegramLink.expires_at))}</p>
       ${pendingTelegramLink.telegram_url ? `
-        <a class="btn mt-3 w-full" href="${escapeHtml(pendingTelegramLink.telegram_url)}" target="_blank" rel="noopener noreferrer">${icon("send", "w-4 h-4")}Open Telegram and link</a>
-      ` : '<p class="mt-3 text-xs text-muted-foreground">Send the code to the bot privately with /link_telegram.</p>'}
+        <a class="btn mt-3 w-full" href="${escapeHtml(pendingTelegramLink.telegram_url)}" target="_blank" rel="noopener noreferrer">${icon("send", "w-4 h-4")}${t("d.tg.openLink")}</a>
+      ` : `<p class="mt-3 text-xs text-muted-foreground">${t("d.tg.codeHint")}</p>`}
     ` : ""}
     <div class="mt-4 flex gap-2">
-      <button class="btn" data-telegram-connect="1">${icon("link", "w-4 h-4")}Connect Telegram</button>
-      ${pendingTelegramLink ? `<button class="btn-secondary" data-refresh="1">${icon("refresh", "w-4 h-4")}Refresh status</button>` : ""}
+      <button class="btn" data-telegram-connect="1">${icon("link", "w-4 h-4")}${t("d.tg.connect")}</button>
+      ${pendingTelegramLink ? `<button class="btn-secondary" data-refresh="1">${icon("refresh", "w-4 h-4")}${t("d.tg.refreshStatus")}</button>` : ""}
     </div>`;
 }
 
@@ -1082,7 +1095,7 @@ function listSection(title: string, iconName: string, items?: string[]) {
 }
 
 function renderEvaluation(evaluation?: Evaluation | null) {
-  if (!evaluation) return '<p class="text-sm text-muted-foreground">No evaluation has been generated yet.</p>';
+  if (!evaluation) return `<p class="text-sm text-muted-foreground">${t("d.eval.empty")}</p>`;
 
   let parsed: any = null;
   try {
@@ -1108,23 +1121,23 @@ function renderEvaluation(evaluation?: Evaluation | null) {
         </div>
       </div>
       ${parsed.summary ? `<p class="text-sm leading-relaxed text-muted-foreground">${escapeHtml(parsed.summary)}</p>` : ""}
-      ${listSection("Matched requirements", "check", parsed.matched_requirements)}
-      ${listSection("Missing information", "alert", parsed.missing_requirements)}
-      ${listSection("Risks", "alert", parsed.risks)}
-      ${listSection("Next steps", "calendar", parsed.next_steps)}
+      ${listSection(t("d.eval.matched"), "check", parsed.matched_requirements)}
+      ${listSection(t("d.eval.missing"), "alert", parsed.missing_requirements)}
+      ${listSection(t("d.eval.risks"), "alert", parsed.risks)}
+      ${listSection(t("d.eval.next"), "calendar", parsed.next_steps)}
     </div>`;
 }
 
 function renderMatchPanel(match: MatchRecord | null | undefined, hasProfile: boolean) {
   const report = match?.report;
   const actionButton = hasProfile
-    ? `<button class="btn-secondary btn-sm" id="drawer-match-score">${icon("gauge", "w-3.5 h-3.5")}${match ? "Rescore" : "Score match"}</button>`
-    : `<button class="btn-secondary btn-sm" data-nav="profile">${icon("user", "w-3.5 h-3.5")}Set up profile first</button>`;
+    ? `<button class="btn-secondary btn-sm" id="drawer-match-score">${icon("gauge", "w-3.5 h-3.5")}${t(match ? "d.match.rescore" : "d.match.score")}</button>`
+    : `<button class="btn-secondary btn-sm" data-nav="profile">${icon("user", "w-3.5 h-3.5")}${t("d.match.setup")}</button>`;
 
   if (!report) {
     return `
       <div class="flex items-center justify-between gap-3">
-        <p class="text-sm text-muted-foreground">${hasProfile ? "No match score yet." : "Upload your CV to score jobs against it."}</p>
+        <p class="text-sm text-muted-foreground">${t(hasProfile ? "d.match.none" : "d.match.noCv")}</p>
         ${actionButton}
       </div>`;
   }
@@ -1138,26 +1151,26 @@ function renderMatchPanel(match: MatchRecord | null | undefined, hasProfile: boo
         ${actionButton}
       </div>
       <div class="grid grid-cols-3 gap-2 text-center">
-        <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">Skills</p><p class="font-semibold">${escapeHtml(report.skills_match)}%</p></div>
-        <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">Domain</p><p class="font-semibold">${escapeHtml(report.domain_fit)}%</p></div>
-        <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">Seniority</p><p class="font-semibold capitalize">${escapeHtml(label(report.seniority_fit))}</p></div>
+        <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">${t("d.match.skills")}</p><p class="font-semibold">${escapeHtml(report.skills_match)}%</p></div>
+        <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">${t("d.match.domain")}</p><p class="font-semibold">${escapeHtml(report.domain_fit)}%</p></div>
+        <div class="rounded-lg bg-muted/50 px-2 py-2"><p class="text-xs text-muted-foreground">${t("d.match.seniority")}</p><p class="font-semibold capitalize">${escapeHtml(label(report.seniority_fit))}</p></div>
       </div>
       ${report.reasoning ? `<p class="text-sm leading-relaxed text-muted-foreground">${escapeHtml(report.reasoning)}</p>` : ""}
       ${(report.deal_breakers || []).length ? `
         <div class="rounded-lg border border-destructive/40 bg-destructive/10 p-3">
-          <p class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-destructive">${icon("alert", "w-3.5 h-3.5")}Deal-breakers</p>
+          <p class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-destructive">${icon("alert", "w-3.5 h-3.5")}${t("d.match.dealBreakers")}</p>
           <ul class="list-disc space-y-1 pl-5 text-sm text-destructive">
             ${(report.deal_breakers || []).map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
           </ul>
         </div>` : ""}
-      ${listSection("Matched", "check", report.matched)}
-      ${listSection("Gaps", "alert", report.gaps)}
-      ${listSection("Tailoring tips", "sparkles", report.tailoring_tips)}
+      ${listSection(t("d.match.matched"), "check", report.matched)}
+      ${listSection(t("d.match.gaps"), "alert", report.gaps)}
+      ${listSection(t("d.match.tips"), "sparkles", report.tailoring_tips)}
       <div class="flex items-center justify-between border-t pt-3">
-        <p class="text-xs text-muted-foreground">Was this score accurate?</p>
+        <p class="text-xs text-muted-foreground">${t("d.match.accurateQ")}</p>
         <div class="flex gap-1">
           ${[["up", "thumbs-up"], ["down", "thumbs-down"]].map(([value, iconName]) => `
-            <button class="btn-ghost btn-sm ${match.feedback === value ? "text-primary" : "text-muted-foreground"}" data-match-feedback="${value}" data-posting-id="${escapeHtml(match.job_posting_id)}" title="${value === "up" ? "Accurate" : "Inaccurate"}">${icon(iconName, "w-4 h-4")}</button>
+            <button class="btn-ghost btn-sm ${match.feedback === value ? "text-primary" : "text-muted-foreground"}" data-match-feedback="${value}" data-posting-id="${escapeHtml(match.job_posting_id)}" title="${t(value === "up" ? "d.match.accurate" : "d.match.inaccurate")}">${icon(iconName, "w-4 h-4")}</button>
           `).join("")}
         </div>
       </div>
@@ -1175,57 +1188,57 @@ function renderDetail(application: Application, evaluation: Evaluation | null, m
           <span class="text-xs text-muted-foreground">#${escapeHtml(application.id)}</span>
         </div>
         <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
-          ${application.company ? `<div><p class="label mb-0.5!">Company</p><p>${escapeHtml(application.company)}</p></div>` : ""}
-          ${application.location ? `<div><p class="label mb-0.5!">Location</p><p>${escapeHtml(application.location)}</p></div>` : ""}
-          ${application.source_site ? `<div><p class="label mb-0.5!">Source</p><p>${escapeHtml(application.source_site)}</p></div>` : ""}
-          <div><p class="label mb-0.5!">Updated</p><p>${escapeHtml(formatDateTime(application.updated_at))}</p></div>
+          ${application.company ? `<div><p class="label mb-0.5!">${t("d.detail.company")}</p><p>${escapeHtml(application.company)}</p></div>` : ""}
+          ${application.location ? `<div><p class="label mb-0.5!">${t("d.detail.location")}</p><p>${escapeHtml(application.location)}</p></div>` : ""}
+          ${application.source_site ? `<div><p class="label mb-0.5!">${t("d.detail.source")}</p><p>${escapeHtml(application.source_site)}</p></div>` : ""}
+          <div><p class="label mb-0.5!">${t("d.table.updated")}</p><p>${escapeHtml(formatDateTime(application.updated_at))}</p></div>
         </div>
-        <a class="btn-secondary btn-sm mt-3" href="${escapeHtml(application.canonical_url)}" target="_blank" rel="noopener noreferrer">${icon("external", "w-3.5 h-3.5")}Open posting</a>
+        <a class="btn-secondary btn-sm mt-3" href="${escapeHtml(application.canonical_url)}" target="_blank" rel="noopener noreferrer">${icon("external", "w-3.5 h-3.5")}${t("d.detail.openPosting")}</a>
         ${application.requirements ? `<p class="mt-3 rounded-lg bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">${escapeHtml(application.requirements)}</p>` : ""}
       </div>
 
       <div class="border-t pt-5">
-        <h3 class="mb-3 text-sm font-semibold">Change status</h3>
+        <h3 class="mb-3 text-sm font-semibold">${t("d.detail.changeStatus")}</h3>
         <div class="flex gap-2">
           <select id="drawer-status" class="input flex-1">
             ${statusOrder.map((status) => `
               <option value="${escapeHtml(status)}" ${status === application.current_status ? "selected" : ""}>${escapeHtml(label(status))}</option>
             `).join("")}
           </select>
-          <button class="btn" id="drawer-status-save">Update</button>
+          <button class="btn" id="drawer-status-save">${t("common.update")}</button>
         </div>
       </div>
 
       <div class="border-t pt-5">
-        <h3 class="mb-3 text-sm font-semibold">Notes</h3>
-        ${application.notes ? `<pre class="mb-3 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-xs leading-relaxed">${escapeHtml(application.notes)}</pre>` : '<p class="mb-3 text-sm text-muted-foreground">No notes yet.</p>'}
+        <h3 class="mb-3 text-sm font-semibold">${t("d.detail.notes")}</h3>
+        ${application.notes ? `<pre class="mb-3 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-xs leading-relaxed">${escapeHtml(application.notes)}</pre>` : `<p class="mb-3 text-sm text-muted-foreground">${t("d.detail.noNotes")}</p>`}
         <form id="note-form" class="flex gap-2">
-          <input name="note" required placeholder="Add a note…" class="input flex-1">
-          <button type="submit" class="btn-secondary">Add</button>
+          <input name="note" required placeholder="${t("d.detail.notePh")}" class="input flex-1">
+          <button type="submit" class="btn-secondary">${t("common.add")}</button>
         </form>
       </div>
 
       <div class="border-t pt-5">
-        <h3 class="mb-3 text-sm font-semibold">Schedule reminder</h3>
+        <h3 class="mb-3 text-sm font-semibold">${t("d.detail.scheduleReminder")}</h3>
         <form id="followup-form" class="flex flex-wrap gap-2">
           <input type="datetime-local" name="due_at" required class="input w-auto">
-          <input name="message" placeholder="Follow up about this application" class="input min-w-[180px] flex-1">
-          <button type="submit" class="btn-secondary">${icon("bell", "w-4 h-4")}Schedule</button>
+          <input name="message" placeholder="${t("d.detail.remindPh")}" class="input min-w-[180px] flex-1">
+          <button type="submit" class="btn-secondary">${icon("bell", "w-4 h-4")}${t("d.detail.schedule")}</button>
         </form>
       </div>
 
       <div class="border-t pt-5">
-        <h3 class="mb-3 text-sm font-semibold">Profile match</h3>
+        <h3 class="mb-3 text-sm font-semibold">${t("d.detail.profileMatch")}</h3>
         ${renderMatchPanel(match, hasProfile)}
       </div>
 
       <div class="border-t pt-5">
-        <h3 class="mb-3 text-sm font-semibold">Posting evaluation</h3>
+        <h3 class="mb-3 text-sm font-semibold">${t("d.detail.evaluation")}</h3>
         ${renderEvaluation(evaluation)}
       </div>
 
       <div class="border-t pt-5">
-        <h3 class="mb-3 text-sm font-semibold">Status history</h3>
+        <h3 class="mb-3 text-sm font-semibold">${t("d.detail.history")}</h3>
         ${(application.events || []).length ? `
           <ol class="relative space-y-3 border-l pl-5">
             ${(application.events || []).map((event) => `
@@ -1237,23 +1250,23 @@ function renderDetail(application: Application, evaluation: Evaluation | null, m
               </li>
             `).join("")}
           </ol>
-        ` : '<p class="text-sm text-muted-foreground">No status history.</p>'}
+        ` : `<p class="text-sm text-muted-foreground">${t("d.detail.noHistory")}</p>`}
       </div>
 
       <div class="border-t pt-5">
-        <h3 class="mb-3 text-sm font-semibold text-destructive">Danger zone</h3>
+        <h3 class="mb-3 text-sm font-semibold text-destructive">${t("d.detail.danger")}</h3>
         <button class="btn-secondary border-destructive/40 text-destructive hover:bg-destructive/10" id="drawer-delete">
-          ${icon("trash", "w-3.5 h-3.5")}Delete application
+          ${icon("trash", "w-3.5 h-3.5")}${t("d.detail.delete")}
         </button>
-        <p class="mt-2 text-xs text-muted-foreground">Removes this job from your pipeline along with its notes, reminders, evaluation, and match data.</p>
+        <p class="mt-2 text-xs text-muted-foreground">${t("d.detail.deleteHint")}</p>
       </div>
     </div>`;
 }
 
 async function showApplication(applicationId: number | string | null) {
   try {
-    drawerTitle.textContent = "Loading…";
-    drawerContent.innerHTML = `<div class="flex items-center gap-2 text-sm text-muted-foreground">${App.spinner()}Loading…</div>`;
+    drawerTitle.textContent = t("common.loading");
+    drawerContent.innerHTML = `<div class="flex items-center gap-2 text-sm text-muted-foreground">${App.spinner()}${t("common.loading")}</div>`;
     openDrawer();
     const [application, evaluationResponse, matchResponse] = await Promise.all([
       App.api(`/api/crm/applications/${applicationId}`),
@@ -1304,7 +1317,7 @@ addJobForm.addEventListener("submit", async (event) => {
       body: JSON.stringify(data),
     });
     closeModal();
-    App.toast("Job added to your pipeline", "success");
+    App.toast(t("d.toast.jobAdded"), "success");
     await loadDashboard();
   } catch (error) {
     App.toast(errorText(error), "error");
@@ -1330,8 +1343,8 @@ document.addEventListener("change", async (event) => {
   const select = (event.target as HTMLElement).closest<HTMLSelectElement>("[data-status-select]");
   if (!select) return;
   try {
-    await updateStatus(select.dataset.statusSelect || null, select.value, "Updated from dashboard");
-    App.toast("Status updated", "success");
+    await updateStatus(select.dataset.statusSelect || null, select.value, t("d.toast.updatedNote"));
+    App.toast(t("d.toast.statusUpdated"), "success");
   } catch (error) {
     App.toast(errorText(error), "error");
   }
@@ -1372,7 +1385,7 @@ document.addEventListener("click", async (event) => {
         body: "{}",
       });
       renderTelegramIntegration(integrations);
-      App.toast("Telegram disconnected", "success");
+      App.toast(t("d.toast.tgDisconnected"), "success");
     } catch (error) {
       App.toast(errorText(error), "error");
     }
@@ -1399,7 +1412,7 @@ document.addEventListener("click", async (event) => {
         method: "POST",
         body: "{}",
       });
-      App.toast("Reminder marked done", "success");
+      App.toast(t("d.toast.remDone"), "success");
       await loadDashboard();
     } catch (error) {
       App.toast(errorText(error), "error");
@@ -1410,9 +1423,9 @@ document.addEventListener("click", async (event) => {
   if ((event.target as HTMLElement).id === "drawer-status-save") {
     const select = selectEl("drawer-status");
     try {
-      await updateStatus(selectedApplicationId, select.value, "Updated from dashboard");
+      await updateStatus(selectedApplicationId, select.value, t("d.toast.updatedNote"));
       await showApplication(selectedApplicationId);
-      App.toast("Status updated", "success");
+      App.toast(t("d.toast.statusUpdated"), "success");
     } catch (error) {
       App.toast(errorText(error), "error");
     }
@@ -1420,12 +1433,12 @@ document.addEventListener("click", async (event) => {
   }
 
   if ((event.target as HTMLElement).closest("#drawer-delete")) {
-    if (!confirm("Delete this saved job? Its notes, reminders, evaluation, and match data will be removed.")) return;
+    if (!confirm(t("d.confirmDelete"))) return;
     try {
       await App.api(`/api/crm/applications/${selectedApplicationId}`, {
         method: "DELETE",
       });
-      App.toast("Application deleted", "success");
+      App.toast(t("d.toast.deleted"), "success");
       selectedApplicationId = null;
       closeDrawer();
       await loadDashboard();
@@ -1454,19 +1467,19 @@ document.addEventListener("click", async (event) => {
   if ((event.target as HTMLElement).id === "drawer-match-score") {
     const button = event.target as HTMLButtonElement;
     button.disabled = true;
-    button.innerHTML = `${App.spinner("w-3.5 h-3.5")}Scoring…`;
+    button.innerHTML = `${App.spinner("w-3.5 h-3.5")}${t("d.match.scoring")}`;
     try {
       await App.api(`/api/crm/applications/${selectedApplicationId}/match`, {
         method: "POST",
         body: "{}",
       });
-      App.toast("Match score updated", "success");
+      App.toast(t("d.toast.matchUpdated"), "success");
       await loadDashboard();
       await showApplication(selectedApplicationId);
     } catch (error) {
       App.toast(errorText(error), "error");
       button.disabled = false;
-      button.innerHTML = `${icon("gauge", "w-3.5 h-3.5")}Score match`;
+      button.innerHTML = `${icon("gauge", "w-3.5 h-3.5")}${t("d.match.score")}`;
     }
   }
 });
@@ -1481,7 +1494,7 @@ document.addEventListener("submit", async (event) => {
         body: JSON.stringify({ note }),
       });
       await showApplication(application.id);
-      App.toast("Note added", "success");
+      App.toast(t("d.toast.noteAdded"), "success");
     } catch (error) {
       App.toast(errorText(error), "error");
     }
@@ -1496,12 +1509,12 @@ document.addEventListener("submit", async (event) => {
         body: JSON.stringify({
           due_at: data.due_at,
           kind: "general",
-          message: data.message || "Follow up about this application",
+          message: data.message || t("d.detail.remindPh"),
         }),
       });
       await showApplication(selectedApplicationId);
       await loadDashboard();
-      App.toast("Reminder scheduled", "success");
+      App.toast(t("d.toast.remScheduled"), "success");
     } catch (error) {
       App.toast(errorText(error), "error");
     }
@@ -1511,6 +1524,21 @@ document.addEventListener("submit", async (event) => {
 window.addEventListener("hashchange", () => {
   switchSection(location.hash.replace("#", "") || "overview");
 });
+
+App.onLangChange(() => {
+  document.title = t("d.docTitle");
+  renderChrome();
+  renderNav();
+  renderFilterOptions();
+  if (lastAnalytics) renderOverview(lastAnalytics, lastStats);
+  renderBoard();
+  renderTable();
+  renderFollowups();
+  if (lastIntegrations) renderTelegramIntegration(lastIntegrations);
+  renderProfile();
+  if (selectedApplicationId) showApplication(selectedApplicationId);
+});
+document.title = t("d.docTitle");
 
 /* ---------- boot ---------- */
 

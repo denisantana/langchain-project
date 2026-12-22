@@ -2,9 +2,10 @@
   const basePath = window.location.pathname.replace(/\/admin\/?$/, "");
   App.setBasePath(basePath);
 
-  const { escapeHtml, label, formatDate, icon } = App;
+  const { escapeHtml, label, formatDate, icon, t } = App;
 
   const el = (id: string) => document.getElementById(id) as HTMLElement;
+  App.initLangToggle(el("langToggle"));
 
   const errorText = (error: unknown) =>
     error instanceof Error ? error.message : String(error);
@@ -35,8 +36,8 @@
   const inviteForm = document.getElementById("inviteForm") as HTMLFormElement;
 
   const NAV = [
-    { id: "members", icon: "shield", label: "Members" },
-    { id: "guide", icon: "note", label: "Guide" },
+    { id: "members", icon: "shield", key: "a.members" },
+    { id: "guide", icon: "note", key: "a.guide" },
   ];
   let currentSection = "members";
 
@@ -50,7 +51,7 @@
         : "text-muted-foreground hover:bg-accent/60 hover:text-accent-foreground"
     }">
       ${icon(item.icon, "w-4 h-4 shrink-0")}
-      <span class="flex-1 text-left">${item.label}</span>
+      <span class="flex-1 text-left">${t(item.key)}</span>
     </button>
   `).join("");
 
@@ -60,12 +61,12 @@
         ? "border-primary/40 bg-primary/10 font-medium text-primary"
         : "text-muted-foreground"
     }">
-      ${icon(item.icon, "w-3.5 h-3.5")}${item.label}
+      ${icon(item.icon, "w-3.5 h-3.5")}${t(item.key)}
     </button>
   `).join("");
 
     const active = NAV.find((item) => item.id === currentSection);
-    pageTitle.textContent = active ? active.label : "Admin";
+    pageTitle.textContent = active ? t(active.key) : "Admin";
   }
 
   function switchSection(section: string) {
@@ -100,14 +101,18 @@
 
   el("brandIcon").innerHTML = icon("sparkles", "w-[18px] h-[18px]");
   el("brandIconMobile").innerHTML = icon("sparkles", "w-[18px] h-[18px]");
-  el("trackerLink").innerHTML = `${icon("kanban", "w-4 h-4")}Tracker`;
   (el("trackerLink") as HTMLAnchorElement).href = `${basePath}/dashboard`;
-  el("searchLink").innerHTML = `${icon("search", "w-4 h-4")}Back to search`;
   (el("searchLink") as HTMLAnchorElement).href = `${basePath}/`;
-  el("guideLink").innerHTML = `${icon("note", "w-4 h-4")}User guide`;
   (el("guideLink") as HTMLAnchorElement).href = `${basePath}/user-guide`;
-  el("refreshButton").innerHTML = `${icon("refresh", "w-3.5 h-3.5")}<span class="hidden sm:inline">Refresh</span>`;
   el("logoutButton").innerHTML = icon("logout", "w-4 h-4");
+
+  function renderChrome() {
+    el("trackerLink").innerHTML = `${icon("kanban", "w-4 h-4")}${t("nav.tracker")}`;
+    el("searchLink").innerHTML = `${icon("search", "w-4 h-4")}${t("nav.backToSearch")}`;
+    el("guideLink").innerHTML = `${icon("note", "w-4 h-4")}${t("nav.userGuide")}`;
+    el("refreshButton").innerHTML = `${icon("refresh", "w-3.5 h-3.5")}<span class="hidden sm:inline">${t("common.refresh")}</span>`;
+  }
+  renderChrome();
 
   function paintThemeButton() {
     const dark = document.documentElement.classList.contains("dark");
@@ -120,40 +125,6 @@
   });
   el("logoutButton").addEventListener("click", () => App.logout());
   el("refreshButton").addEventListener("click", loadAdmin);
-
-  /* ---------- language toggle ---------- */
-
-  let currentLang = localStorage.getItem("ajs-lang") || "en";
-
-  function applyLanguage(lang: string) {
-    currentLang = lang === "id" ? "id" : "en";
-    localStorage.setItem("ajs-lang", currentLang);
-    document.documentElement.lang = currentLang;
-    document.querySelectorAll<HTMLElement>("[data-lang]").forEach((el) => {
-      el.classList.toggle("hidden", el.dataset.lang !== currentLang);
-    });
-    document.querySelectorAll<HTMLElement>("[data-lang-btn]").forEach((el) => {
-      const active = el.dataset.langBtn === currentLang;
-      el.classList.toggle("bg-card", active);
-      el.classList.toggle("text-foreground", active);
-      el.classList.toggle("shadow-sm", active);
-      el.classList.toggle("text-muted-foreground", !active);
-    });
-  }
-
-  const langToggle = el("langToggle");
-  langToggle.innerHTML = `
-  <div class="flex items-center gap-0.5 rounded-lg border bg-muted/50 p-0.5 text-xs font-medium">
-    <button type="button" data-lang-btn="en" class="rounded-md px-2 py-1 transition">EN</button>
-    <button type="button" data-lang-btn="id" class="rounded-md px-2 py-1 transition">ID</button>
-  </div>`;
-  langToggle.addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>(
-      "[data-lang-btn]"
-    );
-    if (button) applyLanguage(button.dataset.langBtn || "en");
-  });
-  applyLanguage(currentLang);
 
   // Inline [data-icon] placeholders inside the guide prose.
   document.querySelectorAll<HTMLElement>("[data-icon]").forEach((el) => {
@@ -170,18 +141,23 @@
     return `<span class="badge ${styles[status] || ""}">${escapeHtml(label(status))}</span>`;
   }
 
+  let lastInvites: Invite[] = [];
+  let lastMembers: Member[] = [];
+
   async function loadAdmin() {
     try {
       const [invitesResponse, membersResponse] = await Promise.all([
         App.api("/api/admin/invites"),
         App.api("/api/admin/members"),
       ]);
-      renderInvites(invitesResponse.invites || []);
-      renderMembers(membersResponse.members || []);
+      lastInvites = invitesResponse.invites || [];
+      lastMembers = membersResponse.members || [];
+      renderInvites(lastInvites);
+      renderMembers(lastMembers);
       showStatus("");
     } catch (error) {
       if (errorText(error) !== "Login required") {
-        showStatus("Unable to load admin data. Please sign in again.", "error");
+        showStatus(t("a.err.load"), "error");
       }
     }
   }
@@ -190,8 +166,8 @@
     invitesList.innerHTML = invites.length ? `
     <table class="w-full min-w-[560px] text-sm">
       <thead><tr class="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-        <th class="pb-2 pr-4 font-medium">Code</th><th class="pb-2 pr-4 font-medium">Uses</th>
-        <th class="pb-2 pr-4 font-medium">Expires</th><th class="pb-2 pr-4 font-medium">Note</th>
+        <th class="pb-2 pr-4 font-medium">${t("a.th.code")}</th><th class="pb-2 pr-4 font-medium">${t("a.th.uses")}</th>
+        <th class="pb-2 pr-4 font-medium">${t("a.th.expires")}</th><th class="pb-2 pr-4 font-medium">${t("a.th.note")}</th>
         <th class="pb-2 font-medium text-right"></th>
       </tr></thead>
       <tbody class="divide-y">
@@ -203,37 +179,37 @@
             <td class="py-2.5 pr-4 text-muted-foreground">${escapeHtml(invite.note || "")}</td>
             <td class="py-2.5 text-right">
               ${invite.revoked_at
-                ? '<span class="text-xs text-muted-foreground">revoked</span>'
-                : `<button class="btn-ghost btn-sm" data-invite-copy="${escapeHtml(invite.code)}">${icon("link", "w-3.5 h-3.5")}Copy</button>
-                   <button class="btn-ghost btn-sm text-destructive" data-invite-revoke="${invite.id}">Revoke</button>`}
+                ? `<span class="text-xs text-muted-foreground">${t("a.revoked")}</span>`
+                : `<button class="btn-ghost btn-sm" data-invite-copy="${escapeHtml(invite.code)}">${icon("link", "w-3.5 h-3.5")}${t("a.copy")}</button>
+                   <button class="btn-ghost btn-sm text-destructive" data-invite-revoke="${invite.id}">${t("a.revoke")}</button>`}
             </td>
           </tr>`).join("")}
       </tbody>
     </table>
-  ` : '<p class="text-sm text-muted-foreground">No invite codes yet.</p>';
+  ` : `<p class="text-sm text-muted-foreground">${t("a.noInvites")}</p>`;
   }
 
   function renderMembers(members: Member[]) {
     membersList.innerHTML = `
     <table class="w-full min-w-[560px] text-sm">
       <thead><tr class="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-        <th class="pb-2 pr-4 font-medium">Email</th><th class="pb-2 pr-4 font-medium">Name</th>
-        <th class="pb-2 pr-4 font-medium">Role</th><th class="pb-2 pr-4 font-medium">Joined</th>
-        <th class="pb-2 font-medium text-right">Membership</th>
+        <th class="pb-2 pr-4 font-medium">Email</th><th class="pb-2 pr-4 font-medium">${t("a.th.name")}</th>
+        <th class="pb-2 pr-4 font-medium">${t("a.th.role")}</th><th class="pb-2 pr-4 font-medium">${t("a.th.joined")}</th>
+        <th class="pb-2 font-medium text-right">${t("a.th.membership")}</th>
       </tr></thead>
       <tbody class="divide-y">
         ${members.map((member) => `
           <tr>
             <td class="py-2.5 pr-4">${escapeHtml(member.email || "—")}</td>
             <td class="py-2.5 pr-4 text-muted-foreground">${escapeHtml(member.display_name || "")}</td>
-            <td class="py-2.5 pr-4 text-muted-foreground">${escapeHtml(member.role)}</td>
+            <td class="py-2.5 pr-4 text-muted-foreground">${escapeHtml(label(member.role))}</td>
             <td class="py-2.5 pr-4 text-muted-foreground whitespace-nowrap">${escapeHtml(formatDate(member.created_at) || "—")}</td>
             <td class="py-2.5 text-right">
               ${memberStatusBadge(member.membership_status || "active")}
               ${(member.membership_status || "active") !== "active"
-                ? `<button class="btn-ghost btn-sm text-success" data-member-status="${member.id}:active">Activate</button>` : ""}
+                ? `<button class="btn-ghost btn-sm text-success" data-member-status="${member.id}:active">${t("a.activate")}</button>` : ""}
               ${(member.membership_status || "active") === "active" && member.role !== "admin"
-                ? `<button class="btn-ghost btn-sm text-destructive" data-member-status="${member.id}:suspended">Suspend</button>` : ""}
+                ? `<button class="btn-ghost btn-sm text-destructive" data-member-status="${member.id}:suspended">${t("a.suspend")}</button>` : ""}
             </td>
           </tr>`).join("")}
       </tbody>
@@ -262,7 +238,7 @@
       inviteForm.reset();
       inviteForm.classList.add("hidden");
       inviteForm.classList.remove("flex");
-      App.toast("Invite code created", "success");
+      App.toast(t("a.inviteCreated"), "success");
       await loadAdmin();
     } catch (error) {
       App.toast(errorText(error), "error");
@@ -284,9 +260,12 @@
         await navigator.clipboard.writeText(
           copyButton.dataset.inviteCopy || ""
         );
-        App.toast("Invite code copied", "success");
+        App.toast(t("a.inviteCopied"), "success");
       } catch {
-        App.toast(`Code: ${copyButton.dataset.inviteCopy}`, "info");
+        App.toast(
+          t("a.codeIs").replace("{c}", copyButton.dataset.inviteCopy || ""),
+          "info"
+        );
       }
       return;
     }
@@ -301,7 +280,7 @@
             body: "{}",
           }
         );
-        App.toast("Invite revoked", "success");
+        App.toast(t("a.inviteRevoked"), "success");
         await loadAdmin();
       } catch (error) {
         App.toast(errorText(error), "error");
@@ -320,7 +299,7 @@
           body: JSON.stringify({ status }),
         });
         App.toast(
-          `Member ${status === "active" ? "activated" : "suspended"}`,
+          t(status === "active" ? "a.memberActivated" : "a.memberSuspended"),
           "success"
         );
         await loadAdmin();
@@ -334,6 +313,13 @@
     switchSection(location.hash.replace("#", "") || "members");
   });
 
+  App.onLangChange(() => {
+    renderChrome();
+    renderNav();
+    renderInvites(lastInvites);
+    renderMembers(lastMembers);
+  });
+
   /* ---------- boot ---------- */
 
   async function init() {
@@ -344,7 +330,8 @@
         return;
       }
       const identity = el("userIdentity");
-      identity.textContent = me.display_name || me.email || `User ${me.id}`;
+      identity.textContent =
+        me.display_name || me.email || t("a.user").replace("{n}", String(me.id));
       identity.title = me.email || "";
       switchSection(location.hash.replace("#", "") || "members");
     } catch {

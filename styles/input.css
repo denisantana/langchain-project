@@ -96,6 +96,10 @@
 }
 
 @layer base {
+  html[data-lang="id"] [data-lang="en"],
+  html[data-lang="en"] [data-lang="id"] {
+    display: none;
+  }
   * {
     border-color: var(--color-border);
   }

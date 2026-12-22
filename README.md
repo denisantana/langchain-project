@@ -212,7 +212,7 @@ Open http://127.0.0.1:9001 in your browser. Unauthenticated requests are redirec
 2. **What are you looking for?** — free text, e.g. `AI engineer jobs that mention LangChain, located in Jakarta Indonesia`
 3. **Job site** — restrict results to `linkedin.com`, `jobstreet.co.id`, `glints.com`, `kalibrr.com`, `indeed.com`, or select *Any site*
 4. **Number of postings** — 1 up to `SEARCH_MAX_POSTINGS` (default 10)
-5. Click **Search** — results take ~30–60s (the agent calls Tavily, then structures the output). Each job renders as its own card with title, company, location, requirements, and a link to the posting. Raw sources are in a collapsible section below.
+5. Click **Search** — results take ~30–60s (the agent calls Tavily, then structures the output). Each job renders as its own card with title, company, location, requirements, and a link to the posting. Repeating an identical search (same query + site + count) within 30 minutes returns the cached result instantly — no Tavily/LLM calls. Closed postings get a red "Udah ditutup / Closed" badge instead of being dropped.
 
 ### API
 
@@ -680,6 +680,7 @@ flowchart TD
 
 - `tools=[TavilySearch(max_results=count*2, include_domains=[site], include_raw_content="markdown")]` — built per request so the site/count options apply; raw page content lets the agent detect postings that are no longer accepting applications and skip them
 - The search prompt instructs the agent to return only postings still accepting applications (checking fetched page content, not just snippets) and to search again when a result turns out closed
+- `run_job_search` caches responses in `_search_cache` keyed on `(query.lower, site.lower, count)` for 30 min — the cache is process-global (shared across users) and clears on restart. After the agent returns, `apply_liveness_checks` verifies each posting: LinkedIn URLs are checked against the guest `jobs-guest/jobs/api/jobPosting/{id}` endpoint (404 or `closed-job` figure → closed), other sites via GET + closed-marker strings. Closed verdicts cache permanently, open/uncertain for 6h. Results set `JobPosting.closed`, which the UI badges; `LIVENESS_CHECK=0` disables the check.
 - `response_format=AgentResponse` uses the default `ToolStrategy`: the model "calls" the schema as a tool to produce validated structured output
 - LLM requests go through `ChatOpenAI` pointed at `https://openrouter.ai/api/v1`, with a `models` fallback list so free-tier rate limits auto-failover
 - `temperature=0`, `max_tokens=4096` for deterministic, non-truncated output

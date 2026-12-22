@@ -21,37 +21,8 @@
 
   /* ---------- language toggle ---------- */
 
-  let currentLang = localStorage.getItem("ajs-lang") || "en";
-
-  function applyLanguage(lang: string) {
-    currentLang = lang === "id" ? "id" : "en";
-    localStorage.setItem("ajs-lang", currentLang);
-    document.documentElement.lang = currentLang;
-    document.querySelectorAll<HTMLElement>("[data-lang]").forEach((el) => {
-      el.classList.toggle("hidden", el.dataset.lang !== currentLang);
-    });
-    document.querySelectorAll<HTMLElement>("[data-lang-btn]").forEach((el) => {
-      const active = el.dataset.langBtn === currentLang;
-      el.classList.toggle("bg-card", active);
-      el.classList.toggle("text-foreground", active);
-      el.classList.toggle("shadow-sm", active);
-      el.classList.toggle("text-muted-foreground", !active);
-    });
-  }
-
-  const langToggle = el("langToggle");
-  langToggle.innerHTML = `
-  <div class="flex items-center gap-0.5 rounded-lg border bg-muted/50 p-0.5 text-xs font-medium">
-    <button type="button" data-lang-btn="en" class="rounded-md px-2 py-1 transition">EN</button>
-    <button type="button" data-lang-btn="id" class="rounded-md px-2 py-1 transition">ID</button>
-  </div>`;
-  langToggle.addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>(
-      "[data-lang-btn]"
-    );
-    if (button) applyLanguage(button.dataset.langBtn || "en");
-  });
-  applyLanguage(currentLang);
+  const { t } = App;
+  App.initLangToggle(el("langToggle"));
 
   // Inline [data-icon] placeholders inside the prose.
   document.querySelectorAll<HTMLElement>("[data-icon]").forEach((el) => {
@@ -69,11 +40,24 @@
 
   function renderNav() {
     el("topNav").innerHTML = [
-      navLink(`${basePath}/`, "Search", false),
-      navLink(`${basePath}/dashboard`, "Tracker", false),
-      navLink(`${basePath}/user-guide`, "Guide", true),
+      navLink(`${basePath}/`, t("nav.search"), false),
+      navLink(`${basePath}/dashboard`, t("nav.tracker"), false),
+      navLink(`${basePath}/user-guide`, t("nav.guide"), true),
     ].join("");
   }
+
+  let anonymous = false;
+
+  function renderIdentity() {
+    if (!anonymous) return;
+    const identity = el("userIdentity");
+    identity.innerHTML = `<a class="text-xs font-medium text-primary hover:underline" href="${basePath}/login">${t("common.signIn")}</a>`;
+  }
+
+  App.onLangChange(() => {
+    renderNav();
+    renderIdentity();
+  });
 
   async function init() {
     const response = await fetch(`${basePath}/api/auth/me`, {
@@ -98,9 +82,10 @@
     }
     // Anonymous visitor on the public user guide — offer sign-in instead.
     renderNav();
+    anonymous = true;
     const identity = el("userIdentity");
     identity.classList.remove("hidden", "md:block");
-    identity.innerHTML = `<a class="text-xs font-medium text-primary hover:underline" href="${basePath}/login">Sign in</a>`;
+    renderIdentity();
     el("logoutButton").classList.add("hidden");
   }
 
