@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="id" class="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sign in — Job Hunt</title>
+<title>Masuk — Job Hunt</title>
 <script>document.documentElement.classList.toggle("dark",(localStorage.getItem("ajs-theme")||"dark")!=="light")</script>
+<script>var l=localStorage.getItem("ajs-lang")||"id";document.documentElement.dataset.lang=l;document.documentElement.lang=l</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -17,23 +18,24 @@
     <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.12),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(99,102,241,0.10),transparent_55%)]"></div>
     <div class="relative flex items-center gap-2.5 font-semibold" id="brandMark"></div>
     <div class="relative max-w-md">
-      <h1 class="text-3xl font-extrabold tracking-tight leading-tight">Your job hunt,<br>finally organized.</h1>
-      <p class="mt-3 text-sm leading-relaxed text-muted-foreground">Search postings with an AI agent, track every application on a kanban pipeline, and get follow-up reminders — web and Telegram.</p>
+      <h1 class="text-3xl font-extrabold tracking-tight leading-tight" data-i18n-html="l.hero">Cari kerjaan,<br>sekarang lebih rapi & teratur.</h1>
+      <p class="mt-3 text-sm leading-relaxed text-muted-foreground" data-i18n="l.tagline">Cari loker dibantu AI, pantau semua lamaran di satu papan, dan dapet pengingat buat follow-up — lewat web maupun Telegram.</p>
       <ul class="mt-8 space-y-3 text-sm text-muted-foreground" id="featureList"></ul>
     </div>
-    <p class="relative text-xs text-muted-foreground/60">Private access</p>
+    <p class="relative text-xs text-muted-foreground/60"></p>
   </div>
 
-  <div class="flex items-center justify-center px-4 py-10">
+  <div class="relative flex items-center justify-center px-4 py-10">
+    <span id="langToggle" class="absolute right-4 top-4"></span>
     <main class="w-full max-w-sm">
       <div class="mb-6 flex items-center gap-2.5 lg:hidden" id="brandMarkMobile"></div>
 
-      <h2 class="text-xl font-bold tracking-tight">Welcome back</h2>
-      <p class="mt-1 text-sm text-muted-foreground">Sign in or register with an allowed email address.</p>
+      <h2 class="text-xl font-bold tracking-tight" data-i18n="l.welcome">Welcome back!</h2>
+      <p class="mt-1 text-sm text-muted-foreground" data-i18n="l.subtitle">Masuk atau daftar pake email yang udah terdaftar.</p>
 
       <div class="mt-6 grid grid-cols-2 gap-1 rounded-lg border bg-muted/50 p-1" role="tablist">
-        <button type="button" id="loginTab" class="rounded-md px-3 py-1.5 text-sm font-medium text-foreground bg-card shadow-sm transition">Log in</button>
-        <button type="button" id="registerTab" class="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition">Register</button>
+        <button type="button" id="loginTab" class="rounded-md px-3 py-1.5 text-sm font-medium text-foreground bg-card shadow-sm transition" data-i18n="l.login">Masuk</button>
+        <button type="button" id="registerTab" class="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition" data-i18n="l.register">Daftar</button>
       </div>
 
       <form id="loginForm" class="mt-5 space-y-4">
@@ -43,15 +45,18 @@
         </div>
         <div>
           <label class="label" for="loginPassword">Password</label>
-          <input class="input" id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="••••••••••••" required>
+          <div class="relative">
+            <input class="input pr-10" id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="••••••••••••" required>
+            <button type="button" class="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition hover:text-foreground" data-toggle-password="loginPassword" aria-label="Tampilkan password"></button>
+          </div>
         </div>
-        <button type="submit" class="btn w-full">Log in</button>
+        <button type="submit" class="btn w-full" data-i18n="l.login">Masuk</button>
       </form>
 
       <form id="registerForm" class="mt-5 hidden space-y-4">
         <div>
-          <label class="label" for="displayName">Name</label>
-          <input class="input" id="displayName" name="display_name" type="text" autocomplete="name" placeholder="Your name">
+          <label class="label" for="displayName" data-i18n="l.name">Nama</label>
+          <input class="input" id="displayName" name="display_name" type="text" autocomplete="name" placeholder="Nama kamu" data-i18n-ph="l.namePh">
         </div>
         <div>
           <label class="label" for="registerEmail">Email</label>
@@ -59,24 +64,34 @@
         </div>
         <div>
           <label class="label" for="registerPassword">Password</label>
-          <input class="input" id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required>
+          <div class="relative">
+            <input class="input pr-10" id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="12" placeholder="Minimal 12 karakter" required data-i18n-ph="l.passwordPh">
+            <button type="button" class="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition hover:text-foreground" data-toggle-password="registerPassword" aria-label="Tampilkan password"></button>
+          </div>
         </div>
-        <p class="text-xs text-muted-foreground" id="registerHint">Minimum 12 characters.</p>
-        <button type="submit" class="btn w-full">Register and send code</button>
+        <div>
+          <label class="label" for="registerPasswordConfirm" data-i18n="l.retype">Ketik ulang password</label>
+          <div class="relative">
+            <input class="input pr-10" id="registerPasswordConfirm" type="password" autocomplete="new-password" minlength="12" placeholder="Ketik ulang passwordmu" required data-i18n-ph="l.repeatPh">
+            <button type="button" class="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition hover:text-foreground" data-toggle-password="registerPasswordConfirm" aria-label="Tampilkan password"></button>
+          </div>
+        </div>
+        <p class="text-xs text-muted-foreground" id="registerHint" data-i18n="l.hint">Minimal 12 karakter ya.</p>
+        <button type="submit" class="btn w-full" data-i18n="l.registerSubmit">Daftar dan kirim kode</button>
       </form>
 
       <form id="verifyForm" class="mt-5 hidden space-y-4">
         <div>
-          <h3 class="text-base font-semibold">Check your email</h3>
-          <p class="mt-1 text-sm text-muted-foreground">We sent a six-digit code to <span class="font-medium text-foreground" id="verifyEmailLabel"></span>.</p>
+          <h3 class="text-base font-semibold" data-i18n="l.checkEmail">Cek emailmu ya</h3>
+          <p class="mt-1 text-sm text-muted-foreground"><span data-i18n="l.sentPre">Kita udah kirim 6 digit kode ke</span> <span class="font-medium text-foreground" id="verifyEmailLabel"></span>.</p>
         </div>
         <input id="verifyEmail" name="email" type="hidden">
         <div>
-          <label class="label" for="verificationCode">Verification code</label>
+          <label class="label" for="verificationCode" data-i18n="l.code">Kode verifikasi</label>
           <input class="input text-center font-mono text-lg tracking-[0.4em]" id="verificationCode" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
         </div>
-        <button type="submit" class="btn w-full">Verify and continue</button>
-        <button type="button" class="btn-secondary w-full" id="resendCode">Resend code</button>
+        <button type="submit" class="btn w-full" data-i18n="l.verify">Verifikasi dan lanjut</button>
+        <button type="button" class="btn-secondary w-full" id="resendCode" data-i18n="l.resend">Kirim ulang kode</button>
       </form>
 
       <p id="errorMessage" class="mt-4 hidden rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"></p>
@@ -84,15 +99,14 @@
 
       <details id="howToJoin" class="mt-5 rounded-lg border bg-muted/30 px-4 py-3 text-sm">
         <summary class="flex cursor-pointer items-center justify-between font-medium">
-          <span>How to join · Cara bergabung</span>
-          <span id="langToggle"></span>
+          <span data-lang="id">Cara bergabung</span><span data-lang="en">How to join</span>
         </summary>
         <div class="mt-3">
           <ol class="list-decimal space-y-2 pl-5 text-muted-foreground" data-lang="en">
             <li><span class="font-medium text-foreground">Register.</span> Switch to the Register tab and fill in your name, email, and password (min 12 characters).</li>
             <li><span class="font-medium text-foreground">Verify your email.</span> A six-digit code is emailed to you (valid 10 minutes). Enter it to activate your account and sign in.</li>
           </ol>
-          <ol class="hidden list-decimal space-y-2 pl-5 text-muted-foreground" data-lang="id">
+          <ol class="list-decimal space-y-2 pl-5 text-muted-foreground" data-lang="id">
             <li><span class="font-medium text-foreground">Daftar.</span> Pilih tab Register lalu isi nama, email, dan password (minimal 12 karakter).</li>
             <li><span class="font-medium text-foreground">Verifikasi email.</span> Kode enam digit dikirim ke emailmu (berlaku 10 menit). Masukkan kode untuk mengaktifkan akun dan masuk.</li>
           </ol>
@@ -100,7 +114,7 @@
       </details>
 
       <p class="mt-6 text-center text-xs text-muted-foreground">
-        New here? <a class="font-medium text-primary hover:underline" href="user-guide">Read the user guide</a> — it explains invites and how matching works.
+        <span data-i18n="l.newHere">Baru pertama ke sini?</span> <a class="font-medium text-primary hover:underline" href="user-guide" data-i18n="l.readGuide">Baca panduan pengguna</a> <span data-i18n="l.guideTail">— isinya penjelasan soal undangan sama cara kerja pencocokan loker.</span>
       </p>
 
     </main>
@@ -127,6 +141,7 @@
 </footer>
 
 <script src="static/app.js"></script>
-<script src="static/login.js?v=2"></script>
+<script src="static/i18n.js"></script>
+<script src="static/login.js?v=3"></script>
 </body>
 </html>

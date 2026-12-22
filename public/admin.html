@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="id" class="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Admin — Job Hunt</title>
 <script>document.documentElement.classList.toggle("dark",(localStorage.getItem("ajs-theme")||"dark")!=="light")</script>
+<script>var l=localStorage.getItem("ajs-lang")||"id";document.documentElement.dataset.lang=l;document.documentElement.lang=l</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -30,53 +31,53 @@
   <div class="flex min-w-0 flex-1 flex-col">
     <!-- Top bar -->
     <header class="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-      <div class="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
+      <div class="mx-auto flex h-14 w-full max-w-[1240px] items-center justify-between gap-3 px-6">
         <div class="flex items-center gap-3 min-w-0">
           <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary lg:hidden" id="brandIconMobile"></span>
           <h1 id="pageTitle" class="truncate text-base font-semibold sm:text-lg">Members</h1>
         </div>
         <div class="flex items-center gap-1">
-          <button id="refreshButton" class="btn-secondary btn-sm" title="Refresh"></button>
+          <button id="refreshButton" class="btn-secondary btn-sm" title="Segarin" data-i18n-title="common.refresh"></button>
           <span id="langToggle"></span>
-          <button id="themeToggle" class="btn-ghost p-2!" title="Toggle theme"></button>
+          <button id="themeToggle" class="btn-ghost p-2!" title="Ganti warna tema" data-i18n-title="common.toggleTheme"></button>
           <span id="userIdentity" class="hidden md:block max-w-[160px] truncate px-2 text-xs text-muted-foreground"></span>
-          <button id="logoutButton" class="btn-ghost p-2!" title="Log out"></button>
+          <button id="logoutButton" class="btn-ghost p-2!" title="Keluar" data-i18n-title="common.logOut"></button>
         </div>
       </div>
       <!-- Mobile section nav -->
       <nav id="mobileNav" class="flex gap-1 overflow-x-auto px-3 pb-2 text-sm lg:hidden"></nav>
     </header>
 
-    <main class="p-4 sm:p-6">
+    <main class="mx-auto w-full max-w-[1240px] px-6 py-4 sm:py-6">
       <p id="statusMessage" class="mb-4 hidden rounded-lg border px-3 py-2.5 text-sm"></p>
 
       <!-- Members -->
       <section id="section-members" class="space-y-4">
         <div class="card p-5">
           <div class="mb-4 flex items-center justify-between">
-            <h2 class="text-sm font-semibold">Invite codes</h2>
-            <button id="createInviteButton" class="btn-secondary btn-sm">New invite</button>
+            <h2 class="text-sm font-semibold" data-i18n="a.inviteCodes">Kode undangan</h2>
+            <button id="createInviteButton" class="btn-secondary btn-sm" data-i18n="a.newInvite">Undangan baru</button>
           </div>
           <form id="inviteForm" class="mb-4 hidden flex-wrap items-end gap-3 rounded-lg border bg-muted/30 p-3">
             <div class="w-28">
-              <label class="label">Max uses</label>
+              <label class="label" data-i18n="a.maxUses">Maksimal dipake</label>
               <input name="max_uses" type="number" min="1" max="100" value="1" class="input">
             </div>
             <div class="w-36">
-              <label class="label">Expires in days</label>
-              <input name="expires_in_days" type="number" min="1" max="365" placeholder="Never" class="input">
+              <label class="label" data-i18n="a.expiresDays">Berlaku berapa hari</label>
+              <input name="expires_in_days" type="number" min="1" max="365" placeholder="Selamanya" class="input" data-i18n-ph="a.never">
             </div>
             <div class="w-48">
-              <label class="label">Note</label>
-              <input name="note" placeholder="Optional" class="input">
+              <label class="label" data-i18n="a.note">Catatan</label>
+              <input name="note" placeholder="Opsional" class="input" data-i18n-ph="a.optional">
             </div>
-            <button type="submit" class="btn btn-sm">Create</button>
+            <button type="submit" class="btn btn-sm" data-i18n="a.create">Bikin</button>
           </form>
           <div id="invitesList" class="overflow-x-auto"></div>
         </div>
 
         <div class="card p-5">
-          <h2 class="mb-4 text-sm font-semibold">Members</h2>
+          <h2 class="mb-4 text-sm font-semibold" data-i18n="a.members">Member</h2>
           <div id="membersList" class="overflow-x-auto"></div>
         </div>
       </section>
@@ -86,13 +87,13 @@
         <div class="mx-auto max-w-3xl space-y-4">
 
           <div class="card p-5">
-            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="shield"></span><span data-lang="en">Who is an admin</span><span class="hidden" data-lang="id">Siapa yang menjadi admin</span></h2>
+            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="shield"></span><span data-lang="en">Who is an admin</span><span class="" data-lang="id">Siapa yang menjadi admin</span></h2>
             <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="en">
               <li>Emails listed in <code class="rounded bg-muted px-1.5 py-0.5 text-xs">ADMIN_EMAILS</code> in the server <code class="rounded bg-muted px-1.5 py-0.5 text-xs">.env</code> are auto-promoted to <span class="text-foreground">admin</span> (and forced <span class="badge border-success/40 text-success">active</span>) on every request — no manual step needed after they register.</li>
               <li>Telegram IDs in <code class="rounded bg-muted px-1.5 py-0.5 text-xs">TELEGRAM_ADMIN_USERS</code> also get the admin role when their account is created via the bot.</li>
               <li>Only admins can open this page. Non-admins can't see it, and every <code class="rounded bg-muted px-1.5 py-0.5 text-xs">/api/admin/*</code> route rejects them server-side.</li>
             </ul>
-            <ul class="mt-3 hidden list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="id">
+            <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="id">
               <li>Email yang terdaftar di <code class="rounded bg-muted px-1.5 py-0.5 text-xs">ADMIN_EMAILS</code> pada <code class="rounded bg-muted px-1.5 py-0.5 text-xs">.env</code> server otomatis dipromosikan menjadi <span class="text-foreground">admin</span> (dan dipaksa <span class="badge border-success/40 text-success">active</span>) di setiap request — tidak perlu langkah manual setelah mereka mendaftar.</li>
               <li>ID Telegram di <code class="rounded bg-muted px-1.5 py-0.5 text-xs">TELEGRAM_ADMIN_USERS</code> juga mendapat role admin saat akunnya dibuat lewat bot.</li>
               <li>Hanya admin yang bisa membuka halaman ini. Non-admin tidak bisa melihatnya, dan setiap rute <code class="rounded bg-muted px-1.5 py-0.5 text-xs">/api/admin/*</code> menolak mereka di sisi server.</li>
@@ -100,7 +101,7 @@
           </div>
 
           <div class="card p-5">
-            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="ticket"></span><span data-lang="en">Invite codes</span><span class="hidden" data-lang="id">Kode undangan</span></h2>
+            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="ticket"></span><span data-lang="en">Invite codes</span><span class="" data-lang="id">Kode undangan</span></h2>
             <div data-lang="en">
               <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
                 <li>Members section → <span class="text-foreground">New invite</span>: set <span class="text-foreground">max uses</span> (1–100), optional <span class="text-foreground">expiry in days</span>, and a note. The 8-character code is generated automatically.</li>
@@ -110,7 +111,7 @@
               </ol>
               <p class="mt-3 text-xs text-muted-foreground">Invite codes are optional — the register form no longer shows the field. When <code class="rounded bg-muted px-1.5 py-0.5 text-xs">REGISTRATION_MODE=invite</code>, a code supplied via the API is still validated.</p>
             </div>
-            <div class="hidden" data-lang="id">
+            <div class="" data-lang="id">
               <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
                 <li>Bagian Members → <span class="text-foreground">New invite</span>: atur <span class="text-foreground">max uses</span> (1–100), <span class="text-foreground">expiry in days</span> opsional, dan catatan. Kode 8 karakter dibuat otomatis.</li>
                 <li>Tekan <span class="text-foreground">Copy</span> lalu kirim ke member — setiap pemakaian kode menambah <code class="rounded bg-muted px-1.5 py-0.5 text-xs">used_count</code> saat registrasi.</li>
@@ -122,14 +123,14 @@
           </div>
 
           <div class="card p-5">
-            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="user"></span><span data-lang="en">Members</span><span class="hidden" data-lang="id">Member</span></h2>
+            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="user"></span><span data-lang="en">Members</span><span class="" data-lang="id">Member</span></h2>
             <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="en">
               <li>The <span class="text-foreground">Members</span> table lists every account with role, join date, and membership status.</li>
               <li><span class="text-foreground">Activate</span> a suspended member to restore access.</li>
               <li><span class="text-foreground">Suspend</span> cuts all API access immediately (<code class="rounded bg-muted px-1.5 py-0.5 text-xs">403</code> everywhere except auth) — use it for abuse or rate-limit violations. Re-activate any time.</li>
               <li>You cannot suspend or demote yourself through the UI; admins are protected by <code class="rounded bg-muted px-1.5 py-0.5 text-xs">ADMIN_EMAILS</code> anyway.</li>
             </ul>
-            <ul class="mt-3 hidden list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="id">
+            <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground" data-lang="id">
               <li>Tabel <span class="text-foreground">Members</span> menampilkan semua akun beserta role, tanggal bergabung, dan status keanggotaan.</li>
               <li><span class="text-foreground">Activate</span> member yang di-suspend untuk memulihkan aksesnya.</li>
               <li><span class="text-foreground">Suspend</span> memutus semua akses API seketika (<code class="rounded bg-muted px-1.5 py-0.5 text-xs">403</code> di mana-mana kecuali auth) — gunakan untuk penyalahgunaan atau pelanggaran rate limit. Aktifkan kembali kapan saja.</li>
@@ -138,25 +139,25 @@
           </div>
 
           <div class="card p-5">
-            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="note"></span><span data-lang="en">Configuration reference</span><span class="hidden" data-lang="id">Referensi konfigurasi</span></h2>
+            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="note"></span><span data-lang="en">Configuration reference</span><span class="" data-lang="id">Referensi konfigurasi</span></h2>
             <div class="mt-3 overflow-x-auto">
               <table class="w-full text-sm">
                 <tbody class="divide-y text-muted-foreground">
                   <tr><td class="py-2 pr-4 font-mono text-xs text-foreground">REGISTRATION_MODE</td><td class="py-2"><code class="rounded bg-muted px-1 text-xs">invite</code> (optional code validated) · <code class="rounded bg-muted px-1 text-xs">open</code> (anyone) · <code class="rounded bg-muted px-1 text-xs">allowlist</code> (legacy, same as open)</td></tr>
-                  <tr><td class="py-2 pr-4 font-mono text-xs text-foreground">ADMIN_EMAILS</td><td class="py-2"><span data-lang="en">Comma-separated emails that are always admin + active</span><span class="hidden" data-lang="id">Email dipisah koma yang selalu admin + active</span></td></tr>
-                  <tr><td class="py-2 pr-4 font-mono text-xs text-foreground">SEARCH_MAX_POSTINGS</td><td class="py-2"><span data-lang="en">Max postings per search (default 10)</span><span class="hidden" data-lang="id">Maks postingan per pencarian (default 10)</span></td></tr>
-                  <tr><td class="py-2 pr-4 font-mono text-xs text-foreground">*_RATE_LIMIT_PER_HOUR</td><td class="py-2"><span data-lang="en"><code class="rounded bg-muted px-1 text-xs">SEARCH_</code>/<code class="rounded bg-muted px-1 text-xs">MATCH_</code>/<code class="rounded bg-muted px-1 text-xs">PARSE_</code> per-member hourly caps (defaults 10/20/5, in-memory)</span><span class="hidden" data-lang="id"><code class="rounded bg-muted px-1 text-xs">SEARCH_</code>/<code class="rounded bg-muted px-1 text-xs">MATCH_</code>/<code class="rounded bg-muted px-1 text-xs">PARSE_</code> batas per jam per member (default 10/20/5, in-memory)</span></td></tr>
+                  <tr><td class="py-2 pr-4 font-mono text-xs text-foreground">ADMIN_EMAILS</td><td class="py-2"><span data-lang="en">Comma-separated emails that are always admin + active</span><span class="" data-lang="id">Email dipisah koma yang selalu admin + active</span></td></tr>
+                  <tr><td class="py-2 pr-4 font-mono text-xs text-foreground">SEARCH_MAX_POSTINGS</td><td class="py-2"><span data-lang="en">Max postings per search (default 10)</span><span class="" data-lang="id">Maks postingan per pencarian (default 10)</span></td></tr>
+                  <tr><td class="py-2 pr-4 font-mono text-xs text-foreground">*_RATE_LIMIT_PER_HOUR</td><td class="py-2"><span data-lang="en"><code class="rounded bg-muted px-1 text-xs">SEARCH_</code>/<code class="rounded bg-muted px-1 text-xs">MATCH_</code>/<code class="rounded bg-muted px-1 text-xs">PARSE_</code> per-member hourly caps (defaults 10/20/5, in-memory)</span><span class="" data-lang="id"><code class="rounded bg-muted px-1 text-xs">SEARCH_</code>/<code class="rounded bg-muted px-1 text-xs">MATCH_</code>/<code class="rounded bg-muted px-1 text-xs">PARSE_</code> batas per jam per member (default 10/20/5, in-memory)</span></td></tr>
                 </tbody>
               </table>
             </div>
             <p class="mt-3 text-xs text-muted-foreground" data-lang="en">Changes take effect after <code class="rounded bg-muted px-1.5 py-0.5 text-xs">sudo systemctl restart job-hunt</code>.</p>
-            <p class="mt-3 hidden text-xs text-muted-foreground" data-lang="id">Perubahan berlaku setelah <code class="rounded bg-muted px-1.5 py-0.5 text-xs">sudo systemctl restart job-hunt</code>.</p>
+            <p class="mt-3 text-xs text-muted-foreground" data-lang="id">Perubahan berlaku setelah <code class="rounded bg-muted px-1.5 py-0.5 text-xs">sudo systemctl restart job-hunt</code>.</p>
           </div>
 
           <div class="card p-5">
-            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="gauge"></span><span data-lang="en">Match feedback</span><span class="hidden" data-lang="id">Feedback kecocokan</span></h2>
+            <h2 class="flex items-center gap-2 font-semibold"><span class="text-primary" data-icon="gauge"></span><span data-lang="en">Match feedback</span><span class="" data-lang="id">Feedback kecocokan</span></h2>
             <p class="mt-3 text-sm text-muted-foreground" data-lang="en">Members can rate each match report 👍/👎 in the detail drawer. Feedback is stored on the <code class="rounded bg-muted px-1.5 py-0.5 text-xs">match_reports</code> rows — it doesn't change scoring yet, but it accumulates the data needed to calibrate score weights later.</p>
-            <p class="mt-3 hidden text-sm text-muted-foreground" data-lang="id">Member bisa menilai setiap laporan kecocokan 👍/👎 di drawer detail. Feedback disimpan di baris <code class="rounded bg-muted px-1.5 py-0.5 text-xs">match_reports</code> — belum mengubah penilaian, tetapi mengumpulkan data untuk mengkalibrasi bobot skor nanti.</p>
+            <p class="mt-3 text-sm text-muted-foreground" data-lang="id">Member bisa menilai setiap laporan kecocokan 👍/👎 di drawer detail. Feedback disimpan di baris <code class="rounded bg-muted px-1.5 py-0.5 text-xs">match_reports</code> — belum mengubah penilaian, tetapi mengumpulkan data untuk mengkalibrasi bobot skor nanti.</p>
           </div>
 
         </div>
@@ -185,6 +186,7 @@
 </div>
 
 <script src="static/app.js"></script>
+<script src="static/i18n.js"></script>
 <script src="static/admin.js"></script>
 </body>
 </html>

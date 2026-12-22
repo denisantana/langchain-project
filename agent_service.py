@@ -1,8 +1,11 @@
 import logging
 import os
+import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import List
 
+import httpx
 from dotenv import dotenv_values, load_dotenv
 from langchain.agents import create_agent
 from langchain.tools import tool
@@ -31,6 +34,9 @@ class JobPosting(BaseModel):
     )
     requirements: str = Field(default="", description="Key requirements, one line")
     url: str = Field(default="", description="URL of the job posting")
+    closed: bool = Field(
+        default=False, description="Server-side flag; always leave false"
+    )
 
 
 class AgentResponse(BaseModel):
@@ -94,6 +100,93 @@ def _env_int(name: str, default: int) -> int:
 
 
 SEARCH_MAX_POSTINGS = _env_int("SEARCH_MAX_POSTINGS", 10)
+LIVENESS_CHECK = os.getenv("LIVENESS_CHECK", "1") != "0"
+
+_BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+_CLOSED_MARKERS = (
+    "no longer accepting applications",
+    "this job is no longer available",
+    "job has expired",
+    "lowongan sudah ditutup",
+    "position has been filled",
+)
+_LIVENESS_TTL_SECONDS = 6 * 3600
+_liveness_cache: dict = {}
+_LINKEDIN_ID_RE = re.compile(r"(?:/jobs/view/|jobPosting:)(?:[^/?#]*-)?(\d{6,})")
+
+
+def _linkedin_guest_status(job_id: str) -> str:
+    time.sleep(0.6)  # LinkedIn 429s aggressive bursts; pace guest-endpoint hits
+    url = f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}"
+    response = httpx.get(
+        url,
+        headers={"User-Agent": _BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"},
+        timeout=10,
+        follow_redirects=False,
+    )
+    if response.status_code == 404:
+        return "closed"
+    if response.status_code != 200:
+        return "uncertain"
+    body = response.text
+    # The phrase "No longer accepting applications" also appears in hidden
+    # template markup on OPEN postings — only the closed-job figure is reliable.
+    if 'class="closed-job' in body:
+        return "closed"
+    if "topcard__title" in body or "top-card-layout" in body:
+        return "open"
+    return "uncertain"
+
+
+def _generic_status(url: str) -> str:
+    response = httpx.get(
+        url,
+        headers={"User-Agent": _BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"},
+        timeout=10,
+        follow_redirects=True,
+    )
+    if response.status_code == 404:
+        return "closed"
+    if response.status_code != 200:
+        return "uncertain"
+    body = response.text.lower()
+    if any(marker in body for marker in _CLOSED_MARKERS):
+        return "closed"
+    return "open"
+
+
+def check_posting_status(url: str) -> str:
+    """Return 'open', 'closed', or 'uncertain' for a job posting URL."""
+    cached = _liveness_cache.get(url)
+    if cached and (
+        cached[1] == "closed" or time.time() - cached[0] < _LIVENESS_TTL_SECONDS
+    ):
+        return cached[1]
+    status = "uncertain"
+    try:
+        match = _LINKEDIN_ID_RE.search(url)
+        if "linkedin.com" in url and match:
+            status = _linkedin_guest_status(match.group(1))
+        else:
+            status = _generic_status(url)
+    except httpx.HTTPError as exc:
+        logger.debug("Liveness check failed for %s: %s", url, exc)
+    _liveness_cache[url] = (time.time(), status)
+    return status
+
+
+def apply_liveness_checks(response: AgentResponse) -> None:
+    """Flag closed postings in-place. Uncertain jobs are left untouched."""
+    urls = [job.url for job in response.jobs if job.url]
+    if not urls:
+        return
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        statuses = list(pool.map(check_posting_status, urls))
+    for job, status in zip((j for j in response.jobs if j.url), statuses):
+        job.closed = status == "closed"
 
 
 def run_job_search(
@@ -144,6 +237,8 @@ def run_job_search(
         "clearly-active listings. "
         "Put a one-sentence overview in the answer field. "
         "Do not set start_date or end_date in the search. "
+        "Copy each job's url field verbatim from the search result — "
+        "never construct, shorten, reformat, or modify a URL. "
         "Never invent job postings, companies, or dates."
     )
     result = agent.invoke({"messages": [HumanMessage(content=prompt)]})
@@ -163,6 +258,15 @@ def run_job_search(
         response = result["structured_response"]
     if response is None:
         raise RuntimeError("Model returned no structured response")
+
+    if LIVENESS_CHECK:
+        try:
+            apply_liveness_checks(response)
+        except Exception:
+            logger.warning(
+                "Posting liveness check failed; returning unchecked results",
+                exc_info=True,
+            )
 
     _search_cache[key] = (now, response)
 

@@ -66,7 +66,7 @@ flowchart TD
 | LLM | OpenRouter (OpenAI-compatible) — `nvidia/nemotron-3-ultra-550b-a55b:free` with fallbacks |
 | Structured output | Pydantic schema via `ToolStrategy` |
 | Web backend | FastAPI + Uvicorn |
-| Frontend | Static HTML/JS + Tailwind CSS v4 (compiled at build time, no runtime JS framework) |
+| Frontend | Static HTML + TypeScript (esbuild-compiled, committed) + Tailwind CSS v4 (compiled at build time, no runtime JS framework) |
 | Telegram integration | FastAPI webhook + Telegram Bot API |
 | Package manager | `uv` |
 
@@ -82,16 +82,20 @@ flowchart TD
 ├── evaluation_service.py # Structured LLM job-posting evaluation
 ├── match_service.py      # CV parsing, user profiles, job constraints, deal-breakers, match scoring
 ├── telegram_webhook.py  # Telegram webhook endpoint, commands, buttons, and reminders
-├── login.html           # Sign-in page shell (login/register/verify)
-├── dashboard.html       # Session-authenticated private CRM dashboard shell
-├── admin.html           # Admin-only dashboard — invites, members, admin guide
-├── index.html           # Web UI shell — query input, site dropdown, result count, job cards
+├── public/login.html    # Sign-in page shell (login/register/verify)
+├── public/user-guide.html # Public bilingual user guide
+├── public/dashboard.html # Session-authenticated private CRM dashboard shell
+├── public/admin.html    # Admin-only dashboard — invites, members, admin guide
+├── public/index.html    # Web UI shell — query input, site dropdown, result count, job cards
 ├── static/app.css       # Compiled Tailwind stylesheet (generated, committed)
-├── static/app.js        # Shared UI helpers — API/CSRF, toasts, icons, theme, status badges
-├── static/login.js      # Login page logic
-├── static/index.js      # Search page logic
-├── static/dashboard.js  # Dashboard logic — sections, kanban drag/drop, drawer, modal
-├── static/admin.js      # Admin page logic — invites, members, guide language toggle
+├── static/*.js          # Compiled browser scripts (generated, committed)
+├── src/app.ts           # Shared UI helpers — API/CSRF, toasts, icons, theme, status badges
+├── src/login.ts         # Login page logic
+├── src/index.ts         # Search page logic
+├── src/dashboard.ts     # Dashboard logic — sections, kanban drag/drop, drawer, modal
+├── src/admin.ts         # Admin page logic — invites, members, guide language toggle
+├── src/guide.ts         # User-guide page logic
+├── src/types/global.d.ts# Shared `App` global declaration
 ├── styles/input.css     # Tailwind source — theme tokens and component classes
 ├── package.json         # Build-time-only Tailwind CLI (not used at runtime)
 ├── telegram_setup.py    # CLI helper for set/info/delete of the Telegram webhook
@@ -103,20 +107,23 @@ flowchart TD
 └── pyproject.toml       # Dependencies (managed by uv)
 ```
 
-### Rebuilding the stylesheet
+### Rebuilding the frontend assets
 
 The committed `static/app.css` is generated from `styles/input.css` plus every class
-used in the HTML/JS files. After changing classes or theme tokens, rebuild it with:
+used in the HTML/JS files, and `static/*.js` is compiled from `src/*.ts` with
+esbuild (plain scripts, no bundling — pages share the global `App`). After editing
+classes/tokens or the TS sources, rebuild with:
 
 ```bash
-npm install        # one-time, installs the Tailwind CLI only
-npm run build:css  # writes static/app.css
-# or npm run watch:css while iterating
+npm install        # one-time
+npm run build:js   # src/*.ts → static/*.js (or npm run watch:js)
+npm run build:css  # writes static/app.css (or npm run watch:css)
+npm run typecheck  # tsc --noEmit over src/
 ```
 
 Node/npm is a build-time dependency only — production still runs `python -m uvicorn`
-and serves the committed CSS statically, so no frontend build step is needed on the
-server.
+and serves the committed assets statically, so no frontend build step is needed on
+the server. CI fails if `static/` doesn't match a fresh build.
 
 ## Prerequisites
 
@@ -205,7 +212,7 @@ Open http://127.0.0.1:9001 in your browser. Unauthenticated requests are redirec
 2. **What are you looking for?** — free text, e.g. `AI engineer jobs that mention LangChain, located in Jakarta Indonesia`
 3. **Job site** — restrict results to `linkedin.com`, `jobstreet.co.id`, `glints.com`, `kalibrr.com`, `indeed.com`, or select *Any site*
 4. **Number of postings** — 1 up to `SEARCH_MAX_POSTINGS` (default 10)
-5. Click **Search** — results take ~30–60s (the agent calls Tavily, then structures the output). Each job renders as its own card with title, company, location, requirements, and a link to the posting. Raw sources are in a collapsible section below.
+5. Click **Search** — results take ~30–60s (the agent calls Tavily, then structures the output). Each job renders as its own card with title, company, location, requirements, and a link to the posting. Repeating an identical search (same query + site + count) within 30 minutes returns the cached result instantly — no Tavily/LLM calls. Closed postings get a red "Udah ditutup / Closed" badge instead of being dropped.
 
 ### API
 
@@ -673,6 +680,7 @@ flowchart TD
 
 - `tools=[TavilySearch(max_results=count*2, include_domains=[site], include_raw_content="markdown")]` — built per request so the site/count options apply; raw page content lets the agent detect postings that are no longer accepting applications and skip them
 - The search prompt instructs the agent to return only postings still accepting applications (checking fetched page content, not just snippets) and to search again when a result turns out closed
+- `run_job_search` caches responses in `_search_cache` keyed on `(query.lower, site.lower, count)` for 30 min — the cache is process-global (shared across users) and clears on restart. After the agent returns, `apply_liveness_checks` verifies each posting: LinkedIn URLs are checked against the guest `jobs-guest/jobs/api/jobPosting/{id}` endpoint (404 or `closed-job` figure → closed), other sites via GET + closed-marker strings. Closed verdicts cache permanently, open/uncertain for 6h. Results set `JobPosting.closed`, which the UI badges; `LIVENESS_CHECK=0` disables the check.
 - `response_format=AgentResponse` uses the default `ToolStrategy`: the model "calls" the schema as a tool to produce validated structured output
 - LLM requests go through `ChatOpenAI` pointed at `https://openrouter.ai/api/v1`, with a `models` fallback list so free-tier rate limits auto-failover
 - `temperature=0`, `max_tokens=4096` for deterministic, non-truncated output

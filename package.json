@@ -4,10 +4,15 @@
   "description": "Build-time-only Tailwind CSS toolchain for the static UI. Not used at runtime.",
   "scripts": {
     "build:css": "tailwindcss -i styles/input.css -o static/app.css --minify",
-    "watch:css": "tailwindcss -i styles/input.css -o static/app.css --watch"
+    "watch:css": "tailwindcss -i styles/input.css -o static/app.css --watch",
+    "build:js": "esbuild src/*.ts --outdir=static --target=es2020",
+    "watch:js": "esbuild src/*.ts --outdir=static --target=es2020 --watch",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
-    "tailwindcss": "4.3.5"
+    "esbuild": "^0.28.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "^7.1.2"
   }
 }

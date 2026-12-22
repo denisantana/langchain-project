@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="id" class="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Search — Job Hunt</title>
+<title>Cari Loker — Job Hunt</title>
 <script>document.documentElement.classList.toggle("dark",(localStorage.getItem("ajs-theme")||"dark")!=="light")</script>
+<script>var l=localStorage.getItem("ajs-lang")||"id";document.documentElement.dataset.lang=l;document.documentElement.lang=l</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,58 +14,59 @@
 <body class="bg-background font-sans text-foreground antialiased flex min-h-screen flex-col">
 
 <header class="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-  <div class="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
+  <div class="mx-auto flex h-14 max-w-[1240px] items-center justify-between gap-4 px-6">
     <a href="." class="flex items-center gap-2.5 font-semibold">
       <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary" id="brandIcon"></span>
       <span class="hidden sm:inline">Job <span class="font-normal text-muted-foreground">Hunt</span></span>
     </a>
     <nav class="flex items-center gap-1 text-sm" id="topNav">
-      <a href="." class="rounded-md bg-accent px-3 py-1.5 font-medium text-accent-foreground">Search</a>
-      <a id="dashboardLink" href="#" class="rounded-md px-3 py-1.5 font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition">Tracker</a>
-      <a id="guideLink" href="user-guide" class="rounded-md px-3 py-1.5 font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition">Guide</a>
+      <a href="." class="rounded-md bg-accent px-3 py-1.5 font-medium text-accent-foreground" data-i18n="nav.search">Cari Loker</a>
+      <a id="dashboardLink" href="#" class="rounded-md px-3 py-1.5 font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition" data-i18n="nav.tracker">Tracker</a>
+      <a id="guideLink" href="user-guide" class="rounded-md px-3 py-1.5 font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition" data-i18n="nav.guide">Panduan</a>
     </nav>
     <div class="flex items-center gap-1">
-      <button id="themeToggle" class="btn-ghost" title="Toggle theme"></button>
+      <span id="langToggle"></span>
+      <button id="themeToggle" class="btn-ghost" title="Ganti warna tema" data-i18n-title="common.toggleTheme"></button>
       <span id="userIdentity" class="hidden md:block max-w-[160px] truncate px-2 text-xs text-muted-foreground"></span>
       <a id="adminLink" href="#" class="hidden items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition"></a>
-      <button id="logoutButton" class="btn-ghost" title="Log out"></button>
+      <button id="logoutButton" class="btn-ghost" title="Keluar" data-i18n-title="common.logOut"></button>
     </div>
   </div>
 </header>
 
-<main class="mx-auto max-w-5xl px-4 pb-16">
+<main class="mx-auto max-w-[1240px] px-6 pb-16">
   <div class="py-10 sm:py-14 text-center">
-    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Find your next role</h1>
-    <p class="mt-2 text-sm sm:text-base text-muted-foreground">Describe what you want — the agent searches the web and structures the results.</p>
+    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight" data-i18n="s.hero">Cari kerjaan barumu di sini</h1>
+    <p class="mt-2 text-sm sm:text-base text-muted-foreground" data-i18n="s.sub">Ceritain aja kerjaan kayak gimana yang kamu mau — sistem bakal nyariin dan ngerapiin hasilnya.</p>
   </div>
 
-  <form id="searchForm" class="card p-4 sm:p-5 shadow-sm">
+  <form id="searchForm" class="card w-full p-4 sm:p-5 shadow-sm">
     <div class="flex flex-col gap-3 sm:flex-row">
       <div class="relative flex-1">
         <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" id="searchIcon"></span>
         <input type="text" id="query" name="query" required
                class="input pl-9 py-2.5 text-base"
-               placeholder="e.g. AI engineer jobs that mention LangChain in Jakarta">
+               placeholder="misal: loker AI engineer yang butuh LangChain di Jakarta" data-i18n-ph="s.ph">
       </div>
-      <button type="submit" id="submitBtn" class="btn sm:w-auto w-full py-2.5 px-5">Search</button>
+      <button type="submit" id="submitBtn" class="btn sm:w-auto w-full py-2.5 px-5" data-i18n="s.search">Cari</button>
     </div>
     <div class="mt-3 flex flex-wrap items-end gap-3">
       <div class="min-w-[160px]">
-        <label class="label" for="site">Job site</label>
+        <label class="label" for="site" data-i18n="s.jobSite">Situs loker</label>
         <select id="site" name="site" class="input">
           <option value="linkedin.com" selected>LinkedIn</option>
           <option value="jobstreet.co.id">Jobstreet</option>
           <option value="glints.com">Glints</option>
           <option value="kalibrr.com">Kalibrr</option>
           <option value="indeed.com">Indeed</option>
-          <option value="">Any site</option>
+          <option value="" data-i18n="s.anySite">Semua situs</option>
         </select>
       </div>
-      <div class="w-[110px]">
-        <label class="label" for="count">Postings (max 10)</label>
+      <div class="min-w-[190px]">
+        <label class="label" for="count">Lowongan (maks 10)</label>
         <input type="number" id="count" name="count" min="1" max="10" value="5" class="input">
       </div>
-      <p class="pb-1.5 text-xs text-muted-foreground ml-auto hidden sm:block">Results can be saved straight to your pipeline.</p>
+      <p class="pb-1.5 text-xs text-muted-foreground ml-auto hidden sm:block" data-i18n="s.hint">Hasilnya bisa langsung kamu simpen ke daftar pantauanmu.</p>
     </div>
   </form>
 
@@ -92,6 +94,7 @@
 </footer>
 
 <script src="static/app.js"></script>
+<script src="static/i18n.js"></script>
 <script src="static/index.js"></script>
 </body>
 </html>
