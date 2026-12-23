@@ -21,7 +21,12 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from openai import RateLimitError
+from openai import (
+    AuthenticationError,
+    NotFoundError,
+    PermissionDeniedError,
+    RateLimitError,
+)
 from pydantic import BaseModel, Field
 
 from agent_service import SEARCH_MAX_POSTINGS, run_job_search
@@ -518,6 +523,28 @@ def admin_page(request: Request, user: PageSessionUser):
     return FileResponse(PAGES_DIR / "admin.html")
 
 
+_SEARCH_PROVIDER_QUOTA = "Daily free search quota reached — try again tomorrow."
+_SEARCH_PROVIDER_MISCONFIG = (
+    "Search is misconfigured on the server — please contact the admin."
+)
+_SEARCH_PROVIDER_DOWN = "Search providers are unavailable right now. Try again later."
+
+
+def _search_error_detail(exc: Exception) -> str:
+    if isinstance(exc, RateLimitError):
+        return _SEARCH_PROVIDER_QUOTA
+    if isinstance(exc, (AuthenticationError, PermissionDeniedError, NotFoundError)):
+        return _SEARCH_PROVIDER_MISCONFIG
+    # langchain-tavily surfaces HTTP failures as ValueError("Error <status>: <detail>")
+    if isinstance(exc, ValueError) and str(exc).startswith("Error "):
+        status = str(exc).split(" ", 2)[1].rstrip(":")
+        if status in {"402", "429", "432"}:
+            return _SEARCH_PROVIDER_QUOTA
+        if status in {"400", "401", "403"}:
+            return _SEARCH_PROVIDER_MISCONFIG
+    return _SEARCH_PROVIDER_DOWN
+
+
 @app.post("/api/search")
 def search(
     req: SearchRequest,
@@ -527,13 +554,8 @@ def search(
     try:
         return run_job_search(req.query, req.site, req.count)
     except Exception as exc:
-        logger.exception("Job search failed")
-        detail = (
-            "Daily free search quota reached — try again tomorrow."
-            if isinstance(exc, RateLimitError)
-            else "Search providers are unavailable right now. Try again later."
-        )
-        raise HTTPException(status_code=502, detail=detail) from exc
+        logger.exception("Job search failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail=_search_error_detail(exc)) from exc
 
 
 @app.get("/api/account/integrations")
