@@ -78,6 +78,7 @@ def get_llm() -> ChatOpenAI:
             extra_body={"models": list(models)},
             max_tokens=4096,
             temperature=0,
+            timeout=_env_int("LLM_TIMEOUT_SECONDS", 90),
         )
         _llm_models = models
     return _llm
